@@ -42,6 +42,8 @@ target_sources(Fk2
         src/ui/DeckComponent.cpp
         src/ui/AudioSettingsComponent.h
         src/ui/AudioSettingsComponent.cpp
+        src/ui/ErrorDialog.h
+        src/ui/ErrorDialog.cpp
 )
 
 # Compile definitions
