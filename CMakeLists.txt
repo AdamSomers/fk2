@@ -36,6 +36,8 @@ target_sources(Fk2
         src/audio/AudioEngine.cpp
         src/ui/TransportControls.h
         src/ui/TransportControls.cpp
+        src/ui/PitchFader.h
+        src/ui/PitchFader.cpp
 )
 
 # Compile definitions
