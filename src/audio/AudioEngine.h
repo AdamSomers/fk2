@@ -2,12 +2,16 @@
 
 #include <JuceHeader.h>
 #include "DeckAudioSource.h"
+#include "MixerParameters.h"
 
 //==============================================================================
 /**
- * AudioEngine - Coordinates audio playback for the application
+ * AudioEngine - Lock-free dual-deck mixer for the application
  *
- * Owns the DeckAudioSource and delegates audio callbacks to it.
+ * Owns two DeckAudioSource instances and mixes them with per-deck volume,
+ * crossfader, and mute controls. All UI/audio thread communication uses
+ * std::atomic via MixerParameters for lock-free operation.
+ *
  * MainComponent uses this via AudioAppComponent's audio device management.
  */
 class AudioEngine : public juce::AudioSource
@@ -19,19 +23,45 @@ public:
 
     //==============================================================================
     // Deck access for UI control
-    DeckAudioSource& getDeck() { return deck; }
-    const DeckAudioSource& getDeck() const { return deck; }
+    DeckAudioSource& getDeckA() { return deckA; }
+    DeckAudioSource& getDeckB() { return deckB; }
+    const DeckAudioSource& getDeckA() const { return deckA; }
+    const DeckAudioSource& getDeckB() const { return deckB; }
+
+    // Backward compatibility alias for Phase 1 code
+    DeckAudioSource& getDeck() { return deckA; }
+    const DeckAudioSource& getDeck() const { return deckA; }
 
     //==============================================================================
-    // AudioSource interface - delegates to deck
+    // Mixer parameter access
+    MixerParameters& getMixerParams() { return mixParams; }
+    const MixerParameters& getMixerParams() const { return mixParams; }
+
+    //==============================================================================
+    // AudioSource interface - mixes both decks
     void prepareToPlay(int samplesPerBlockExpected, double sampleRate) override;
     void releaseResources() override;
     void getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill) override;
 
 private:
     //==============================================================================
-    // Single deck for Phase 1 (Phase 2 will add second deck and mixer)
-    DeckAudioSource deck;
+    // Dual decks
+    DeckAudioSource deckA;
+    DeckAudioSource deckB;
+
+    //==============================================================================
+    // Lock-free mixer parameters
+    MixerParameters mixParams;
+
+    //==============================================================================
+    // Pre-allocated mixing buffers (avoid allocation on audio thread)
+    juce::AudioBuffer<float> bufferA;
+    juce::AudioBuffer<float> bufferB;
+
+    //==============================================================================
+    // Previous gain values for ramping (avoid clicks)
+    float prevGainA = 1.0f;
+    float prevGainB = 1.0f;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AudioEngine)

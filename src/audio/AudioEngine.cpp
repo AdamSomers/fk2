@@ -3,27 +3,92 @@
 //==============================================================================
 AudioEngine::AudioEngine()
 {
-    // DeckAudioSource initializes its own TimeSliceThread
+    // DeckAudioSources initialize their own TimeSliceThreads
 }
 
 AudioEngine::~AudioEngine()
 {
-    // DeckAudioSource cleans up in its destructor
+    // DeckAudioSources clean up in their destructors
 }
 
 //==============================================================================
 void AudioEngine::prepareToPlay(int samplesPerBlockExpected, double sampleRate)
 {
-    deck.prepareToPlay(samplesPerBlockExpected, sampleRate);
+    // Prepare both decks
+    deckA.prepareToPlay(samplesPerBlockExpected, sampleRate);
+    deckB.prepareToPlay(samplesPerBlockExpected, sampleRate);
+
+    // Pre-allocate mixing buffers (CRITICAL: avoid allocation on audio thread)
+    bufferA.setSize(2, samplesPerBlockExpected);
+    bufferB.setSize(2, samplesPerBlockExpected);
+
+    // Initialize gain ramping state
+    prevGainA = 1.0f;
+    prevGainB = 1.0f;
 }
 
 void AudioEngine::releaseResources()
 {
-    deck.releaseResources();
+    deckA.releaseResources();
+    deckB.releaseResources();
+
+    // Release mixing buffers
+    bufferA.setSize(0, 0);
+    bufferB.setSize(0, 0);
 }
 
 void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill)
 {
-    // Delegate to the deck for audio output
-    deck.getNextAudioBlock(bufferToFill);
+    // CRITICAL: Lock-free audio thread
+    // - NO memory allocation
+    // - NO mutex/lock acquisition
+    // - Only atomic reads for parameters
+
+    const int numSamples = bufferToFill.numSamples;
+    const int numChannels = bufferToFill.buffer->getNumChannels();
+
+    // Ensure buffers are sized correctly (may differ from prepareToPlay)
+    if (bufferA.getNumSamples() < numSamples)
+    {
+        bufferA.setSize(2, numSamples, false, false, true);
+        bufferB.setSize(2, numSamples, false, false, true);
+    }
+
+    // Get audio from both decks into pre-allocated buffers
+    juce::AudioSourceChannelInfo infoA(&bufferA, 0, numSamples);
+    juce::AudioSourceChannelInfo infoB(&bufferB, 0, numSamples);
+
+    deckA.getNextAudioBlock(infoA);
+    deckB.getNextAudioBlock(infoB);
+
+    // Read atomic parameters (lock-free)
+    const float volA = mixParams.getVolumeA();
+    const float volB = mixParams.getVolumeB();
+    const bool muteA = mixParams.getMuteA();
+    const bool muteB = mixParams.getMuteB();
+    const float xfade = mixParams.getCrossfader();
+
+    // Calculate effective gains with crossfader
+    // Linear curve: xfade -1.0 = A full/B silent, 0.0 = both full, +1.0 = A silent/B full
+    const float xfadeGainA = (xfade <= 0.0f) ? 1.0f : (1.0f - xfade);
+    const float xfadeGainB = (xfade >= 0.0f) ? 1.0f : (1.0f + xfade);
+
+    const float gainA = muteA ? 0.0f : (volA * xfadeGainA);
+    const float gainB = muteB ? 0.0f : (volB * xfadeGainB);
+
+    // Apply gains with ramping (avoid click artifacts)
+    bufferA.applyGainRamp(0, numSamples, prevGainA, gainA);
+    bufferB.applyGainRamp(0, numSamples, prevGainB, gainB);
+    prevGainA = gainA;
+    prevGainB = gainB;
+
+    // Mix into output buffer
+    auto* output = bufferToFill.buffer;
+    output->clear(bufferToFill.startSample, numSamples);
+
+    for (int ch = 0; ch < juce::jmin(numChannels, 2); ++ch)
+    {
+        output->addFrom(ch, bufferToFill.startSample, bufferA, ch, 0, numSamples);
+        output->addFrom(ch, bufferToFill.startSample, bufferB, ch, 0, numSamples);
+    }
 }
