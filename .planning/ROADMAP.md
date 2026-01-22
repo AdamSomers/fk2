@@ -13,7 +13,7 @@ Fk2 delivers a rock-solid two-deck DJ application built on JUCE with a lock-free
 Decimal phases appear between their surrounding integers in numeric order.
 
 - [x] **Phase 1: Audio Foundation** - Lock-free single-deck playback with pitch control
-- [ ] **Phase 2: Dual Decks + Mixing** - Two-deck mixing with crossfader and volume
+- [x] **Phase 2: Dual Decks + Mixing** - Two-deck mixing with crossfader and volume
 - [ ] **Phase 3: Waveform Visualization** - Waveform display with playhead and meters
 - [ ] **Phase 4: Beat Detection + Grids** - BPM detection and editable beat grids
 - [ ] **Phase 5: Sync Engine** - Phase-locked tempo sync between decks
@@ -42,18 +42,18 @@ Plans:
 ### Phase 2: Dual Decks + Mixing
 **Goal**: User can mix two tracks together using crossfader and per-deck volume controls
 **Depends on**: Phase 1
-**Requirements**: MIX-01, MIX-02, MIX-03, MIX-04
+**Requirements**: MIX-01, MIX-03, MIX-04 (MIX-02 master volume deferred)
 **Success Criteria** (what must be TRUE):
   1. User can load and play tracks on two independent decks
   2. User can adjust volume per deck via fader
   3. User can blend between decks using crossfader
   4. User can mute individual decks
-  5. User can adjust master output volume
-**Plans**: TBD
+**Plans**: 3 plans in 3 waves
 
 Plans:
-- [ ] 02-01: TBD
-- [ ] 02-02: TBD
+- [x] 02-01-PLAN.md — Lock-free mixer engine with two DeckAudioSources and atomic parameters
+- [x] 02-02-PLAN.md — Mixer UI components (VolumeFader, MixerComponent with crossfader)
+- [x] 02-03-PLAN.md — Dual-deck layout integration and human verification
 
 ### Phase 3: Waveform Visualization
 **Goal**: User has visual feedback for mixing with waveforms, playhead, time display, and level meters
@@ -142,7 +142,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Audio Foundation | 3/3 | Complete | 2026-01-22 |
-| 2. Dual Decks + Mixing | 0/TBD | Not started | - |
+| 2. Dual Decks + Mixing | 3/3 | Complete | 2026-01-22 |
 | 3. Waveform Visualization | 0/TBD | Not started | - |
 | 4. Beat Detection + Grids | 0/TBD | Not started | - |
 | 5. Sync Engine | 0/TBD | Not started | - |
@@ -151,4 +151,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 
 ---
 *Roadmap created: 2026-01-22*
-*Last updated: 2026-01-22 after Phase 1 execution complete*
+*Last updated: 2026-01-22 after Phase 2 planning complete*
