@@ -1,0 +1,225 @@
+#include "DeckComponent.h"
+
+//==============================================================================
+DeckComponent::DeckComponent(DeckAudioSource* deckSource)
+    : deckAudioSource(deckSource)
+{
+    jassert(deckAudioSource != nullptr);
+
+    // Wire transport controls to deck audio source
+    transportControls.onPlay = [this]()
+    {
+        deckAudioSource->play();
+        updatePlayingState();
+    };
+
+    transportControls.onPause = [this]()
+    {
+        deckAudioSource->pause();
+        updatePlayingState();
+    };
+
+    transportControls.onStop = [this]()
+    {
+        // Stop pauses in place (does NOT jump to cue)
+        deckAudioSource->stop();
+        updatePlayingState();
+    };
+
+    addAndMakeVisible(transportControls);
+
+    // Wire pitch fader to deck audio source
+    pitchFader.onRatioChanged = [this](double ratio)
+    {
+        deckAudioSource->setPlaybackRate(ratio);
+    };
+
+    addAndMakeVisible(pitchFader);
+
+    // Configure load button
+    loadButton.onClick = [this]() { showFileChooser(); };
+    loadButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));
+    loadButton.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
+    addAndMakeVisible(loadButton);
+
+    // Configure track name label
+    trackNameLabel.setJustificationType(juce::Justification::centredLeft);
+    trackNameLabel.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
+    trackNameLabel.setText("No track loaded", juce::dontSendNotification);
+    trackNameLabel.setFont(juce::FontOptions(14.0f));
+    addAndMakeVisible(trackNameLabel);
+
+    // Enable keyboard focus for space bar shortcut
+    setWantsKeyboardFocus(true);
+
+    // Start timer for UI updates (play button state)
+    startTimer(100);
+}
+
+//==============================================================================
+void DeckComponent::loadTrack(const juce::File& file)
+{
+    if (deckAudioSource->loadFile(file))
+    {
+        // Update track name label
+        trackNameLabel.setText(file.getFileName(), juce::dontSendNotification);
+
+        // Update pitch fader with base BPM (hardcode 120 for now - beat detection is Phase 4)
+        pitchFader.setBaseBPM(120.0);
+
+        // Update play state
+        updatePlayingState();
+    }
+    else
+    {
+        // Show error if file failed to load
+        juce::AlertWindow::showMessageBoxAsync(
+            juce::MessageBoxIconType::WarningIcon,
+            "Load Error",
+            "Could not load file: " + file.getFileName() + "\n\n"
+            "Fk2 supports lossless audio formats only (WAV, AIFF, FLAC). "
+            "This ensures the highest fidelity playback for professional use.",
+            "OK"
+        );
+    }
+}
+
+//==============================================================================
+bool DeckComponent::keyPressed(const juce::KeyPress& key)
+{
+    // Space bar toggles play/pause
+    if (key == juce::KeyPress::spaceKey)
+    {
+        if (deckAudioSource->isPlaying())
+        {
+            deckAudioSource->pause();
+        }
+        else
+        {
+            deckAudioSource->play();
+        }
+        updatePlayingState();
+        return true;
+    }
+
+    return false;
+}
+
+//==============================================================================
+void DeckComponent::paint(juce::Graphics& g)
+{
+    // Dark background
+    g.fillAll(juce::Colour(0xff1a1a1a));
+
+    // Highlight border during drag-over
+    if (isDragOver)
+    {
+        g.setColour(juce::Colour(0xff4a7a4a));  // Green highlight
+        g.drawRect(getLocalBounds(), 3);
+    }
+}
+
+void DeckComponent::resized()
+{
+    auto area = getLocalBounds().reduced(10);
+
+    // Top row: Load button and track name
+    auto topRow = area.removeFromTop(30);
+    loadButton.setBounds(topRow.removeFromLeft(60));
+    topRow.removeFromLeft(10);  // Gap
+    trackNameLabel.setBounds(topRow);
+
+    area.removeFromTop(10);  // Gap
+
+    // Main area: Transport controls and pitch fader
+    auto mainArea = area;
+
+    // Pitch fader on the right
+    pitchFader.setBounds(mainArea.removeFromRight(80));
+
+    mainArea.removeFromRight(10);  // Gap
+
+    // Transport controls in remaining space (top portion)
+    transportControls.setBounds(mainArea.removeFromTop(40));
+}
+
+//==============================================================================
+bool DeckComponent::isInterestedInFileDrag(const juce::StringArray& files)
+{
+    for (const auto& file : files)
+    {
+        if (isAcceptedAudioFormat(file))
+            return true;
+    }
+    return false;
+}
+
+void DeckComponent::fileDragEnter(const juce::StringArray& /*files*/, int /*x*/, int /*y*/)
+{
+    isDragOver = true;
+    repaint();
+}
+
+void DeckComponent::fileDragExit(const juce::StringArray& /*files*/)
+{
+    isDragOver = false;
+    repaint();
+}
+
+void DeckComponent::filesDropped(const juce::StringArray& files, int /*x*/, int /*y*/)
+{
+    isDragOver = false;
+    repaint();
+
+    // Load the first accepted file
+    for (const auto& file : files)
+    {
+        if (isAcceptedAudioFormat(file))
+        {
+            loadTrack(juce::File(file));
+            break;
+        }
+    }
+}
+
+//==============================================================================
+void DeckComponent::timerCallback()
+{
+    // Update play button state to match actual playback state
+    updatePlayingState();
+}
+
+void DeckComponent::updatePlayingState()
+{
+    transportControls.setPlaying(deckAudioSource->isPlaying());
+}
+
+void DeckComponent::showFileChooser()
+{
+    fileChooser = std::make_unique<juce::FileChooser>(
+        "Select Audio File",
+        juce::File::getSpecialLocation(juce::File::userMusicDirectory),
+        "*.wav;*.aiff;*.aif;*.flac"
+    );
+
+    auto flags = juce::FileBrowserComponent::openMode
+               | juce::FileBrowserComponent::canSelectFiles;
+
+    fileChooser->launchAsync(flags, [this](const juce::FileChooser& fc)
+    {
+        auto result = fc.getResult();
+        if (result.existsAsFile())
+        {
+            loadTrack(result);
+        }
+    });
+}
+
+bool DeckComponent::isAcceptedAudioFormat(const juce::String& filename)
+{
+    auto lower = filename.toLowerCase();
+    return lower.endsWith(".wav")
+        || lower.endsWith(".aiff")
+        || lower.endsWith(".aif")
+        || lower.endsWith(".flac");
+}

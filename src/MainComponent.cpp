@@ -2,7 +2,11 @@
 
 //==============================================================================
 MainComponent::MainComponent()
+    : deckComponent(&audioEngine.getDeck())
 {
+    // Add deck component as child
+    addAndMakeVisible(deckComponent);
+
     // Set up audio with default stereo output (0 inputs, 2 outputs)
     // This initializes AudioDeviceManager with default device settings
     setAudioChannels(0, 2);
@@ -39,16 +43,12 @@ void MainComponent::getNextAudioBlock(const juce::AudioSourceChannelInfo& buffer
 //==============================================================================
 void MainComponent::paint(juce::Graphics& g)
 {
-    // Dark background - placeholder until UI is implemented in Plan 02
+    // Dark background
     g.fillAll(juce::Colour(0xff1a1a1a));
-
-    // Placeholder text to confirm the app is running
-    g.setColour(juce::Colours::grey);
-    g.setFont(16.0f);
-    g.drawText("Fk2 - Audio Foundation", getLocalBounds(), juce::Justification::centred);
 }
 
 void MainComponent::resized()
 {
-    // Layout will be implemented in Plan 02 when we add UI components
+    // Deck component fills the window
+    deckComponent.setBounds(getLocalBounds());
 }

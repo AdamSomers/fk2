@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "audio/AudioEngine.h"
+#include "ui/DeckComponent.h"
 
 //==============================================================================
 /**
@@ -32,6 +33,9 @@ private:
     //==============================================================================
     // Audio engine owns the deck(s) and coordinates playback
     AudioEngine audioEngine;
+
+    // Deck UI component
+    DeckComponent deckComponent;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)

@@ -81,8 +81,9 @@ void DeckAudioSource::pause()
 
 void DeckAudioSource::stop()
 {
+    // Stop pauses in place (does NOT jump to cue - per CONTEXT.md)
+    // Cue button (Phase 2) handles "jump to cue" behavior separately
     transportSource.stop();
-    transportSource.setPosition(0.0);
 }
 
 //==============================================================================

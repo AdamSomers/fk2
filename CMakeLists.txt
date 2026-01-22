@@ -38,6 +38,8 @@ target_sources(Fk2
         src/ui/TransportControls.cpp
         src/ui/PitchFader.h
         src/ui/PitchFader.cpp
+        src/ui/DeckComponent.h
+        src/ui/DeckComponent.cpp
 )
 
 # Compile definitions
