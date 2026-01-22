@@ -7,10 +7,17 @@
 
 //==============================================================================
 /**
+ * Deck identity for visual differentiation
+ */
+enum class DeckId { A, B };
+
+//==============================================================================
+/**
  * DeckComponent - Main deck UI with file loading and playback controls
  *
  * Combines TransportControls, PitchFader, and file loading via drag-drop
  * or file picker. Implements keyboard shortcut (Space bar = play/pause).
+ * Displays deck identity (A/B) for visual clarity in dual-deck layout.
  */
 class DeckComponent : public juce::Component,
                       public juce::FileDragAndDropTarget,
@@ -18,7 +25,7 @@ class DeckComponent : public juce::Component,
 {
 public:
     //==============================================================================
-    explicit DeckComponent(DeckAudioSource* deckSource);
+    DeckComponent(DeckAudioSource* deckSource, DeckId id);
     ~DeckComponent() override = default;
 
     //==============================================================================
@@ -53,6 +60,7 @@ private:
 
     //==============================================================================
     DeckAudioSource* deckAudioSource;  // Not owned
+    DeckId deckId;
 
     TransportControls transportControls;
     PitchFader pitchFader;

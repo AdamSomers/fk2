@@ -2,8 +2,9 @@
 #include "ErrorDialog.h"
 
 //==============================================================================
-DeckComponent::DeckComponent(DeckAudioSource* deckSource)
-    : deckAudioSource(deckSource)
+DeckComponent::DeckComponent(DeckAudioSource* deckSource, DeckId id)
+    : deckAudioSource(deckSource),
+      deckId(id)
 {
     jassert(deckAudioSource != nullptr);
 
@@ -128,6 +129,12 @@ void DeckComponent::paint(juce::Graphics& g)
         g.setColour(juce::Colour(0xff4a7a4a));  // Green highlight
         g.drawRect(getLocalBounds(), 3);
     }
+
+    // Deck identity label in top-left corner
+    juce::String deckLabel = (deckId == DeckId::A) ? "DECK A" : "DECK B";
+    g.setColour(juce::Colour(0xff6a6a6a));  // Subtle grey
+    g.setFont(juce::FontOptions(12.0f, juce::Font::bold));
+    g.drawText(deckLabel, 10, 5, 60, 20, juce::Justification::centredLeft);
 }
 
 void DeckComponent::resized()
