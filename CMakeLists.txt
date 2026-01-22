@@ -1,0 +1,64 @@
+cmake_minimum_required(VERSION 3.22)
+project(Fk2 VERSION 1.0.0)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+# macOS deployment target
+set(CMAKE_OSX_DEPLOYMENT_TARGET "10.15" CACHE STRING "Minimum macOS version")
+
+# Fetch JUCE from GitHub
+include(FetchContent)
+FetchContent_Declare(
+    JUCE
+    GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+    GIT_TAG        8.0.4
+    GIT_SHALLOW    TRUE
+)
+FetchContent_MakeAvailable(JUCE)
+
+# Add the application
+juce_add_gui_app(Fk2
+    PRODUCT_NAME "Fk2"
+    COMPANY_NAME "Fk2"
+    BUNDLE_ID "com.fk2.app"
+)
+
+# Source files
+target_sources(Fk2
+    PRIVATE
+        src/Main.cpp
+        src/MainComponent.h
+        src/MainComponent.cpp
+        src/audio/DeckAudioSource.h
+        src/audio/DeckAudioSource.cpp
+        src/audio/AudioEngine.h
+        src/audio/AudioEngine.cpp
+)
+
+# Compile definitions
+target_compile_definitions(Fk2
+    PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_USE_FLAC=1
+        JUCE_APPLICATION_NAME_STRING="$<TARGET_PROPERTY:Fk2,JUCE_PRODUCT_NAME>"
+        JUCE_APPLICATION_VERSION_STRING="$<TARGET_PROPERTY:Fk2,JUCE_VERSION>"
+)
+
+# Link JUCE modules
+target_link_libraries(Fk2
+    PRIVATE
+        juce::juce_audio_basics
+        juce::juce_audio_devices
+        juce::juce_audio_formats
+        juce::juce_audio_utils
+        juce::juce_gui_basics
+        juce::juce_gui_extra
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
+
+# Generate JuceHeader.h for convenience includes
+juce_generate_juce_header(Fk2)
