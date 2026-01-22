@@ -32,11 +32,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. User can adjust playback speed via pitch fader (no time-stretching)
   4. Audio streams from disk without loading entire file into memory
   5. User can select audio output device
-**Plans**: TBD
+**Plans**: 3 plans
 
 Plans:
-- [ ] 01-01: TBD
-- [ ] 01-02: TBD
+- [ ] 01-01-PLAN.md - JUCE project setup + core audio engine with lock-free DeckAudioSource
+- [ ] 01-02-PLAN.md - UI components (transport controls, pitch fader, file loading with drag-drop)
+- [ ] 01-03-PLAN.md - Audio device selection + error handling with educational messages
 
 ### Phase 2: Dual Decks + Mixing
 **Goal**: User can mix two tracks together using crossfader and per-deck volume controls
@@ -140,7 +141,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Audio Foundation | 0/TBD | Not started | - |
+| 1. Audio Foundation | 0/3 | Planned | - |
 | 2. Dual Decks + Mixing | 0/TBD | Not started | - |
 | 3. Waveform Visualization | 0/TBD | Not started | - |
 | 4. Beat Detection + Grids | 0/TBD | Not started | - |
@@ -150,4 +151,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 
 ---
 *Roadmap created: 2026-01-22*
-*Last updated: 2026-01-22*
+*Last updated: 2026-01-22 after Phase 1 planning*
