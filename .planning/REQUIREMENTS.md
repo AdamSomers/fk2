@@ -9,11 +9,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Decks
 
-- [ ] **DECK-01**: User can load audio track into either deck
-- [ ] **DECK-02**: User can play, pause, and stop playback on each deck
-- [ ] **DECK-03**: User can adjust playback rate (pitch/speed) on each deck
+- [x] **DECK-01**: User can load audio track into either deck
+- [x] **DECK-02**: User can play, pause, and stop playback on each deck
+- [x] **DECK-03**: User can adjust playback rate (pitch/speed) on each deck
 - [ ] **DECK-04**: User can set and recall cue point on each deck
-- [ ] **DECK-05**: Audio streams from disk (not loaded entirely into memory)
+- [x] **DECK-05**: Audio streams from disk (not loaded entirely into memory)
 
 ### Visual
 
@@ -59,9 +59,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Audio
 
-- [ ] **AUD-01**: App supports WAV, AIFF, and FLAC formats
-- [ ] **AUD-02**: App rejects lossy formats (MP3, AAC, OGG)
-- [ ] **AUD-03**: User can select audio output device
+- [x] **AUD-01**: App supports WAV, AIFF, and FLAC formats
+- [x] **AUD-02**: App rejects lossy formats (MP3, AAC, OGG)
+- [x] **AUD-03**: User can select audio output device
 - [ ] **AUD-04**: User can route decks to specific output channel pairs
 
 ### Stability
@@ -121,11 +121,11 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DECK-01 | Phase 1 | Pending |
-| DECK-02 | Phase 1 | Pending |
-| DECK-03 | Phase 1 | Pending |
+| DECK-01 | Phase 1 | Complete |
+| DECK-02 | Phase 1 | Complete |
+| DECK-03 | Phase 1 | Complete |
 | DECK-04 | Phase 6 | Pending |
-| DECK-05 | Phase 1 | Pending |
+| DECK-05 | Phase 1 | Complete |
 | VIS-01 | Phase 3 | Pending |
 | VIS-02 | Phase 4 | Pending |
 | VIS-03 | Phase 3 | Pending |
@@ -150,9 +150,9 @@ Which phases cover which requirements. Updated during roadmap creation.
 | SESS-03 | Phase 6 | Pending |
 | SESS-04 | Phase 6 | Pending |
 | SESS-05 | Phase 6 | Pending |
-| AUD-01 | Phase 1 | Pending |
-| AUD-02 | Phase 1 | Pending |
-| AUD-03 | Phase 1 | Pending |
+| AUD-01 | Phase 1 | Complete |
+| AUD-02 | Phase 1 | Complete |
+| AUD-03 | Phase 1 | Complete |
 | AUD-04 | Phase 7 | Pending |
 | STAB-01 | Phase 7 | Pending |
 | STAB-02 | Phase 7 | Pending |
@@ -167,4 +167,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-01-22*
-*Last updated: 2026-01-22 after roadmap creation*
+*Last updated: 2026-01-22 after Phase 1 complete*
