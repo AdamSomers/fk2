@@ -1,19 +1,76 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <atomic>
 
 //==============================================================================
-// Placeholder - will be implemented in Task 2
+/**
+ * DeckAudioSource - Lock-free audio source for a single deck
+ *
+ * Implements the JUCE AudioSource chain pattern:
+ * AudioFormatReaderSource -> ResamplingAudioSource -> AudioTransportSource
+ *
+ * All UI/audio thread communication uses std::atomic for lock-free operation.
+ * The TimeSliceThread handles background disk streaming.
+ */
 class DeckAudioSource : public juce::AudioSource
 {
 public:
+    //==============================================================================
     DeckAudioSource();
     ~DeckAudioSource() override;
 
+    //==============================================================================
+    // File loading - call from message thread only
+    bool loadFile(const juce::File& file);
+
+    //==============================================================================
+    // Transport controls - call from message thread only
+    void play();
+    void pause();
+    void stop();
+
+    //==============================================================================
+    // Position control
+    void setPosition(double seconds);
+    double getPosition() const;
+    double getLength() const;
+    bool isPlaying() const;
+
+    //==============================================================================
+    // Playback rate - lock-free via std::atomic
+    // Rate 1.0 = normal, > 1.0 = faster/higher pitch, < 1.0 = slower/lower pitch
+    void setPlaybackRate(double rate);
+    double getPlaybackRate() const;
+
+    //==============================================================================
+    // File info
+    double getFileSampleRate() const { return fileSampleRate; }
+    juce::int64 getFileLengthInSamples() const { return fileLengthInSamples; }
+    bool hasFileLoaded() const { return readerSource != nullptr; }
+
+    //==============================================================================
+    // AudioSource interface
     void prepareToPlay(int samplesPerBlockExpected, double sampleRate) override;
     void releaseResources() override;
     void getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill) override;
 
 private:
+    //==============================================================================
+    juce::AudioFormatManager formatManager;
+    juce::TimeSliceThread readAheadThread { "deck-read-ahead" };
+    juce::AudioTransportSource transportSource;
+    std::unique_ptr<juce::AudioFormatReaderSource> readerSource;
+    std::unique_ptr<juce::ResamplingAudioSource> resamplingSource;
+
+    // Lock-free playback rate
+    std::atomic<double> playbackRate { 1.0 };
+
+    // File metadata
+    double fileSampleRate = 44100.0;
+    juce::int64 fileLengthInSamples = 0;
+    double outputSampleRate = 44100.0;
+
+    //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeckAudioSource)
 };
