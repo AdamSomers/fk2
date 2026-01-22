@@ -121,50 +121,50 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| DECK-01 | TBD | Pending |
-| DECK-02 | TBD | Pending |
-| DECK-03 | TBD | Pending |
-| DECK-04 | TBD | Pending |
-| DECK-05 | TBD | Pending |
-| VIS-01 | TBD | Pending |
-| VIS-02 | TBD | Pending |
-| VIS-03 | TBD | Pending |
-| VIS-04 | TBD | Pending |
-| VIS-05 | TBD | Pending |
-| VIS-06 | TBD | Pending |
-| BEAT-01 | TBD | Pending |
-| BEAT-02 | TBD | Pending |
-| BEAT-03 | TBD | Pending |
-| BEAT-04 | TBD | Pending |
-| MIX-01 | TBD | Pending |
-| MIX-02 | TBD | Pending |
-| MIX-03 | TBD | Pending |
-| MIX-04 | TBD | Pending |
-| SYNC-01 | TBD | Pending |
-| SYNC-02 | TBD | Pending |
-| SYNC-03 | TBD | Pending |
-| MIDI-01 | TBD | Pending |
-| MIDI-02 | TBD | Pending |
-| SESS-01 | TBD | Pending |
-| SESS-02 | TBD | Pending |
-| SESS-03 | TBD | Pending |
-| SESS-04 | TBD | Pending |
-| SESS-05 | TBD | Pending |
-| AUD-01 | TBD | Pending |
-| AUD-02 | TBD | Pending |
-| AUD-03 | TBD | Pending |
-| AUD-04 | TBD | Pending |
-| STAB-01 | TBD | Pending |
-| STAB-02 | TBD | Pending |
-| STAB-03 | TBD | Pending |
-| STAB-04 | TBD | Pending |
-| STAB-05 | TBD | Pending |
+| DECK-01 | Phase 1 | Pending |
+| DECK-02 | Phase 1 | Pending |
+| DECK-03 | Phase 1 | Pending |
+| DECK-04 | Phase 6 | Pending |
+| DECK-05 | Phase 1 | Pending |
+| VIS-01 | Phase 3 | Pending |
+| VIS-02 | Phase 4 | Pending |
+| VIS-03 | Phase 3 | Pending |
+| VIS-04 | Phase 3 | Pending |
+| VIS-05 | Phase 3 | Pending |
+| VIS-06 | Phase 3 | Pending |
+| BEAT-01 | Phase 4 | Pending |
+| BEAT-02 | Phase 4 | Pending |
+| BEAT-03 | Phase 4 | Pending |
+| BEAT-04 | Phase 4 | Pending |
+| MIX-01 | Phase 2 | Pending |
+| MIX-02 | Phase 2 | Pending |
+| MIX-03 | Phase 2 | Pending |
+| MIX-04 | Phase 2 | Pending |
+| SYNC-01 | Phase 5 | Pending |
+| SYNC-02 | Phase 5 | Pending |
+| SYNC-03 | Phase 5 | Pending |
+| MIDI-01 | Phase 7 | Pending |
+| MIDI-02 | Phase 7 | Pending |
+| SESS-01 | Phase 6 | Pending |
+| SESS-02 | Phase 6 | Pending |
+| SESS-03 | Phase 6 | Pending |
+| SESS-04 | Phase 6 | Pending |
+| SESS-05 | Phase 6 | Pending |
+| AUD-01 | Phase 1 | Pending |
+| AUD-02 | Phase 1 | Pending |
+| AUD-03 | Phase 1 | Pending |
+| AUD-04 | Phase 7 | Pending |
+| STAB-01 | Phase 7 | Pending |
+| STAB-02 | Phase 7 | Pending |
+| STAB-03 | Phase 7 | Pending |
+| STAB-04 | Phase 7 | Pending |
+| STAB-05 | Phase 7 | Pending |
 
 **Coverage:**
 - v1 requirements: 37 total
-- Mapped to phases: 0
-- Unmapped: 37 (pending roadmap creation)
+- Mapped to phases: 37
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-01-22*
-*Last updated: 2026-01-22 after initial definition*
+*Last updated: 2026-01-22 after roadmap creation*
