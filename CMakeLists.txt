@@ -40,6 +40,8 @@ target_sources(Fk2
         src/ui/PitchFader.cpp
         src/ui/DeckComponent.h
         src/ui/DeckComponent.cpp
+        src/ui/AudioSettingsComponent.h
+        src/ui/AudioSettingsComponent.cpp
 )
 
 # Compile definitions
