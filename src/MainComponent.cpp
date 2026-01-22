@@ -3,7 +3,9 @@
 
 //==============================================================================
 MainComponent::MainComponent()
-    : deckComponent(&audioEngine.getDeck())
+    : deckComponentA(&audioEngine.getDeckA(), DeckId::A),
+      deckComponentB(&audioEngine.getDeckB(), DeckId::B),
+      mixerComponent(&audioEngine.getMixerParams())
 {
     // Initialize application properties for persistent settings
     juce::PropertiesFile::Options options;
@@ -12,8 +14,10 @@ MainComponent::MainComponent()
     options.filenameSuffix = ".settings";
     appProperties.setStorageParameters(options);
 
-    // Add deck component as child
-    addAndMakeVisible(deckComponent);
+    // Add dual-deck components as children
+    addAndMakeVisible(deckComponentA);
+    addAndMakeVisible(deckComponentB);
+    addAndMakeVisible(mixerComponent);
 
     // Configure settings button
     settingsButton.onClick = [this]() { showSettings(); };
@@ -28,7 +32,7 @@ MainComponent::MainComponent()
     // Attempt to load preferred device after audio is set up
     loadPreferredDevice();
 
-    setSize(800, 600);
+    setSize(1200, 600);  // Wider for dual-deck layout
 }
 
 MainComponent::~MainComponent()
@@ -76,8 +80,14 @@ void MainComponent::resized()
     topRow.removeFromRight(10);  // Right margin
     settingsButton.setBounds(topRow.removeFromRight(80).reduced(0, 5));
 
-    // Deck component fills the rest
-    deckComponent.setBounds(area);
+    // Dual-deck layout: 40% Deck A | 20% Mixer | 40% Deck B
+    auto deckAreaWidth = area.getWidth();
+    int deckWidth = static_cast<int>(deckAreaWidth * 0.4f);
+    int mixerWidth = deckAreaWidth - (2 * deckWidth);
+
+    deckComponentA.setBounds(area.removeFromLeft(deckWidth));
+    mixerComponent.setBounds(area.removeFromLeft(mixerWidth));
+    deckComponentB.setBounds(area);
 }
 
 //==============================================================================

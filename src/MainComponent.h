@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "audio/AudioEngine.h"
 #include "ui/DeckComponent.h"
+#include "ui/MixerComponent.h"
 #include "ui/AudioSettingsComponent.h"
 
 //==============================================================================
@@ -11,6 +12,16 @@
  *
  * Inherits from AudioAppComponent to handle audio device setup and callbacks.
  * Owns the AudioEngine which manages the actual audio processing.
+ *
+ * Layout: Dual decks with center mixer
+ *   +--------------------------------------------------+
+ *   | [Settings]                                        |
+ *   +----------------+------------+--------------------+
+ *   |                |   MIXER    |                    |
+ *   |    DECK A      |  Vol Vol   |     DECK B         |
+ *   |                |  [A] [B]   |                    |
+ *   |   [controls]   | [====+===] |   [controls]       |
+ *   +----------------+------------+--------------------+
  */
 class MainComponent : public juce::AudioAppComponent
 {
@@ -40,8 +51,12 @@ private:
     // Audio engine owns the deck(s) and coordinates playback
     AudioEngine audioEngine;
 
-    // Deck UI component
-    DeckComponent deckComponent;
+    // Dual-deck UI components
+    DeckComponent deckComponentA;
+    DeckComponent deckComponentB;
+
+    // Center mixer section
+    MixerComponent mixerComponent;
 
     // Settings button
     juce::TextButton settingsButton { "Settings" };
