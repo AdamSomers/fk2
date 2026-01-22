@@ -1,4 +1,5 @@
 #include "DeckComponent.h"
+#include "ErrorDialog.h"
 
 //==============================================================================
 DeckComponent::DeckComponent(DeckAudioSource* deckSource)
@@ -59,6 +60,23 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource)
 //==============================================================================
 void DeckComponent::loadTrack(const juce::File& file)
 {
+    juce::String ext = file.getFileExtension().toLowerCase();
+
+    // Check for lossy formats (explicit rejection per AUD-02)
+    if (ext == ".mp3" || ext == ".aac" || ext == ".m4a" || ext == ".ogg" || ext == ".wma")
+    {
+        ErrorDialog::showLossyFormatError(file, this);
+        return;
+    }
+
+    // Check for supported formats
+    if (ext != ".wav" && ext != ".aiff" && ext != ".aif" && ext != ".flac")
+    {
+        ErrorDialog::showGenericFormatError(file, this);
+        return;
+    }
+
+    // Attempt to load
     if (deckAudioSource->loadFile(file))
     {
         // Update track name label
@@ -72,15 +90,8 @@ void DeckComponent::loadTrack(const juce::File& file)
     }
     else
     {
-        // Show error if file failed to load
-        juce::AlertWindow::showMessageBoxAsync(
-            juce::MessageBoxIconType::WarningIcon,
-            "Load Error",
-            "Could not load file: " + file.getFileName() + "\n\n"
-            "Fk2 supports lossless audio formats only (WAV, AIFF, FLAC). "
-            "This ensures the highest fidelity playback for professional use.",
-            "OK"
-        );
+        // File is supported format but failed to load (corrupt or unreadable)
+        ErrorDialog::showGenericFormatError(file, this);
     }
 }
 
@@ -146,9 +157,14 @@ void DeckComponent::resized()
 //==============================================================================
 bool DeckComponent::isInterestedInFileDrag(const juce::StringArray& files)
 {
+    // Accept any audio file drag so we can show educational error for lossy formats
     for (const auto& file : files)
     {
-        if (isAcceptedAudioFormat(file))
+        auto lower = juce::String(file).toLowerCase();
+        // Accept lossless formats AND lossy formats (to show educational error)
+        if (lower.endsWith(".wav") || lower.endsWith(".aiff") || lower.endsWith(".aif") ||
+            lower.endsWith(".flac") || lower.endsWith(".mp3") || lower.endsWith(".aac") ||
+            lower.endsWith(".m4a") || lower.endsWith(".ogg") || lower.endsWith(".wma"))
             return true;
     }
     return false;
@@ -171,14 +187,10 @@ void DeckComponent::filesDropped(const juce::StringArray& files, int /*x*/, int 
     isDragOver = false;
     repaint();
 
-    // Load the first accepted file
-    for (const auto& file : files)
+    // Try to load the first file - loadTrack handles format validation and errors
+    if (files.size() > 0)
     {
-        if (isAcceptedAudioFormat(file))
-        {
-            loadTrack(juce::File(file));
-            break;
-        }
+        loadTrack(juce::File(files[0]));
     }
 }
 
