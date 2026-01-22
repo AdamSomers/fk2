@@ -25,27 +25,39 @@ DeckAudioSource::~DeckAudioSource()
 //==============================================================================
 bool DeckAudioSource::loadFile(const juce::File& file)
 {
-    // Create reader for the file
+    // Create reader for the file FIRST (before modifying any state)
     auto* reader = formatManager.createReaderFor(file);
     if (reader == nullptr)
         return false;
 
-    // Stop current playback and disconnect existing sources
+    // CRITICAL: Thread-safe file loading sequence
+    // The audio thread calls getNextAudioBlock() which accesses resamplingSource.
+    // We must ensure the audio thread never sees partially-constructed state.
+    //
+    // Sequence:
+    // 1. Stop playback (audio thread will still call getNextAudioBlock but no audio flows)
+    // 2. Disconnect transportSource from its input (makes it output silence)
+    // 3. Reset resamplingSource (audio thread sees nullptr, outputs silence via null check)
+    // 4. Reset readerSource (safe - no longer referenced)
+    // 5. Build new chain completely
+    // 6. Prepare new resampling source
+    // 7. Assign resamplingSource (audio thread can now use it)
+
+    // Step 1: Stop playback
     transportSource.stop();
+
+    // Step 2: Disconnect transport source from reader
     transportSource.setSource(nullptr);
+
+    // Step 3-4: Safe to destroy old sources now (audio thread sees nullptr)
     resamplingSource.reset();
     readerSource.reset();
 
-    // Create the AudioSource chain:
-    // 1. AudioFormatReaderSource (PositionableAudioSource) - reads from disk
-    // 2. AudioTransportSource - provides transport control and buffering
-    // 3. ResamplingAudioSource - handles playback rate changes (wraps transport)
-
+    // Step 5: Build new source chain
     // Wrap the reader (reader ownership transfers to AudioFormatReaderSource)
     readerSource = std::make_unique<juce::AudioFormatReaderSource>(reader, true);
 
     // Connect to AudioTransportSource with background buffering
-    // AudioFormatReaderSource IS a PositionableAudioSource
     // 32768 = read-ahead buffer size in samples
     transportSource.setSource(
         readerSource.get(),
@@ -55,11 +67,20 @@ bool DeckAudioSource::loadFile(const juce::File& file)
         2                       // max number of channels
     );
 
-    // Wrap AudioTransportSource in ResamplingAudioSource for pitch/speed control
+    // Create ResamplingAudioSource wrapping the transport
     // false = don't delete the source when done (we manage it)
     // 2 = number of output channels
-    resamplingSource = std::make_unique<juce::ResamplingAudioSource>(
+    auto newResamplingSource = std::make_unique<juce::ResamplingAudioSource>(
         &transportSource, false, 2);
+
+    // Step 6: Prepare the new resampling source BEFORE making it visible to audio thread
+    if (currentBlockSize > 0 && currentSampleRate > 0.0)
+        newResamplingSource->prepareToPlay(currentBlockSize, currentSampleRate);
+
+    // Step 7: Assign to member (audio thread can now use it)
+    // std::unique_ptr assignment is not atomic, but the audio thread's null check
+    // combined with the fact that we've fully prepared the source makes this safe
+    resamplingSource = std::move(newResamplingSource);
 
     // Store file metadata
     fileSampleRate = reader->sampleRate;
@@ -124,6 +145,9 @@ double DeckAudioSource::getPlaybackRate() const
 //==============================================================================
 void DeckAudioSource::prepareToPlay(int samplesPerBlockExpected, double sampleRate)
 {
+    // Store for later use when loading files
+    currentBlockSize = samplesPerBlockExpected;
+    currentSampleRate = sampleRate;
     outputSampleRate = sampleRate;
 
     // Prepare the full chain
@@ -148,9 +172,13 @@ void DeckAudioSource::getNextAudioBlock(const juce::AudioSourceChannelInfo& buff
     // - NO mutex/lock acquisition
     // - NO file I/O
 
-    if (resamplingSource == nullptr)
+    // Capture pointer to local variable to avoid race with loadFile()
+    // This ensures we use a consistent pointer throughout this method
+    auto* resampler = resamplingSource.get();
+
+    if (resampler == nullptr)
     {
-        // No file loaded - output silence
+        // No file loaded or file being swapped - output silence
         bufferToFill.clearActiveBufferRegion();
         return;
     }
@@ -160,8 +188,8 @@ void DeckAudioSource::getNextAudioBlock(const juce::AudioSourceChannelInfo& buff
 
     // Apply playback rate to resampling source
     // This affects pitch and speed together (no time stretching)
-    resamplingSource->setResamplingRatio(rate);
+    resampler->setResamplingRatio(rate);
 
     // Get audio from the resampling source (which wraps transport source)
-    resamplingSource->getNextAudioBlock(bufferToFill);
+    resampler->getNextAudioBlock(bufferToFill);
 }

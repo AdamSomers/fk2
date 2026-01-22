@@ -71,6 +71,10 @@ private:
     juce::int64 fileLengthInSamples = 0;
     double outputSampleRate = 44100.0;
 
+    // Stored for prepareToPlay when loading new files
+    int currentBlockSize = 0;
+    double currentSampleRate = 0.0;
+
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeckAudioSource)
 };
