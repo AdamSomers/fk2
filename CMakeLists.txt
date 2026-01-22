@@ -34,6 +34,8 @@ target_sources(Fk2
         src/audio/DeckAudioSource.cpp
         src/audio/AudioEngine.h
         src/audio/AudioEngine.cpp
+        src/ui/TransportControls.h
+        src/ui/TransportControls.cpp
 )
 
 # Compile definitions
