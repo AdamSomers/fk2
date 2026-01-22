@@ -44,6 +44,10 @@ target_sources(Fk2
         src/ui/AudioSettingsComponent.cpp
         src/ui/ErrorDialog.h
         src/ui/ErrorDialog.cpp
+        src/ui/VolumeFader.h
+        src/ui/VolumeFader.cpp
+        src/ui/MixerComponent.h
+        src/ui/MixerComponent.cpp
 )
 
 # Compile definitions
