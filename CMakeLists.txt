@@ -63,6 +63,15 @@ target_sources(Fk2
         src/ui/TimeDisplay.cpp
         src/ui/BPMDisplay.h
         src/ui/BPMDisplay.cpp
+        # Phase 4: Beat detection and grid
+        lib/minibpm/MiniBpm.h
+        lib/minibpm/MiniBpm.cpp
+        src/audio/BpmDetector.h
+        src/audio/BpmDetector.cpp
+        src/audio/TrackMetadata.h
+        src/audio/TrackMetadata.cpp
+        src/audio/BeatGrid.h
+        src/audio/BeatGrid.cpp
 )
 
 # Compile definitions
