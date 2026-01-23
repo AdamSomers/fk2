@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 ## Current Position
 
 Phase: 4 of 7 (Beat Detection + Grids)
-Plan: 2 of 4 in current phase
+Plan: 3 of 4 in current phase
 Status: In progress
-Last activity: 2026-01-23 - Completed 04-02-PLAN.md
+Last activity: 2026-01-23 - Completed 04-03-PLAN.md
 
-Progress: [████████████░░░] ~60%
+Progress: [█████████████░░] ~65%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 12
-- Average duration: 5.5 min
-- Total execution time: 72 min
+- Total plans completed: 13
+- Average duration: 5.4 min
+- Total execution time: 76 min
 
 **By Phase:**
 
@@ -30,11 +30,11 @@ Progress: [████████████░░░] ~60%
 | 01-audio-foundation | 3 | 27min | 9min |
 | 02-dual-decks-mixing | 3 | 13min | 4.3min |
 | 03-waveform-visualization | 4 | 23min | 5.8min |
-| 04-beat-detection-grids | 2 | 9min | 4.5min |
+| 04-beat-detection-grids | 3 | 13min | 4.3min |
 
 **Recent Trend:**
-- Last 5 plans: 2min, 2min, 15min, 3min, 6min
-- Note: 04-02 moderate - UI integration with detection
+- Last 5 plans: 2min, 15min, 3min, 6min, 4min
+- Note: 04-03 fast - straightforward UI editing callbacks
 
 *Updated after each plan completion*
 
@@ -84,6 +84,11 @@ Recent decisions affecting current work:
 - Beat grid render order: after waveform, before playhead
 - Low confidence indicator: orange text + "?" suffix for confidence < 0.7
 - Beat visual styling: downbeats 3px/0.9 alpha, regular 1px/0.5 alpha
+- BPM range 55-190 validated on manual entry
+- Fine-tune step 0.1 BPM per +/- button click
+- 5px hit zone for beat marker selection
+- Clear low confidence when user manually edits
+- All grid edits auto-save immediately to sidecar
 
 ### Pending Todos
 
@@ -95,6 +100,6 @@ None - Phase 4 in progress.
 
 ## Session Continuity
 
-Last session: 2026-01-23T05:50:54Z
-Stopped at: Completed 04-02-PLAN.md
+Last session: 2026-01-23T05:57:00Z
+Stopped at: Completed 04-03-PLAN.md
 Resume file: None
