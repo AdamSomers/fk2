@@ -1,9 +1,13 @@
 #include "MixerComponent.h"
+#include "../audio/AudioEngine.h"
+#include "../audio/MeterLevels.h"
 
 //==============================================================================
-MixerComponent::MixerComponent(MixerParameters* params)
-    : mixParams(params)
+MixerComponent::MixerComponent(MixerParameters* params, AudioEngine* engine)
+    : mixParams(params),
+      audioEngine(engine)
 {
+    jassert(audioEngine != nullptr);
     //--------------------------------------------------------------------------
     // Configure volume fader A (Deck A)
     volumeFaderA.onValueChanged = [this](float value)
@@ -74,6 +78,13 @@ MixerComponent::MixerComponent(MixerParameters* params)
     };
     updateMuteButtonState(muteButtonB, false);
     addAndMakeVisible(muteButtonB);
+
+    //--------------------------------------------------------------------------
+    // Phase 3: Add master level meter
+    addAndMakeVisible(masterMeter);
+
+    // Start timer at ~30Hz for smooth meter updates
+    startTimer(33);
 }
 
 //==============================================================================
@@ -82,8 +93,14 @@ void MixerComponent::paint(juce::Graphics& g)
     // Dark background matching overall UI theme
     g.fillAll(juce::Colour(0xff2a2a2a));
 
-    // Draw center marker line on crossfader track area
-    auto area = getLocalBounds();
+    // Calculate layout to find crossfader area
+    auto area = getLocalBounds().reduced(5);
+
+    // Skip master meter area at bottom
+    area.removeFromBottom(60);
+    area.removeFromBottom(5);  // Gap
+
+    // Get crossfader area (bottom 30px of remaining)
     auto crossfaderArea = area.removeFromBottom(30);
 
     // Center line visual indicator
@@ -91,6 +108,13 @@ void MixerComponent::paint(juce::Graphics& g)
     int centerX = crossfaderArea.getCentreX();
     g.drawVerticalLine(centerX, static_cast<float>(crossfaderArea.getY() + 2),
                        static_cast<float>(crossfaderArea.getBottom() - 2));
+
+    // Draw "MASTER" label above meter
+    auto fullArea = getLocalBounds().reduced(5);
+    auto masterLabelArea = fullArea.removeFromBottom(60);
+    g.setColour(juce::Colour(0xff6a6a6a));
+    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
+    g.drawText("MASTER", masterLabelArea.removeFromTop(14), juce::Justification::centred);
 }
 
 //==============================================================================
@@ -98,7 +122,14 @@ void MixerComponent::resized()
 {
     auto area = getLocalBounds().reduced(5);
 
-    // Crossfader at bottom
+    // Master meter at bottom (spans full width, but with padding)
+    auto masterArea = area.removeFromBottom(45);  // Height for meter
+    masterMeter.setBounds(masterArea.reduced(15, 0));  // Horizontal padding
+
+    // Gap and space for "MASTER" label (drawn in paint)
+    area.removeFromBottom(15);
+
+    // Crossfader
     int crossfaderHeight = 30;
     auto crossfaderArea = area.removeFromBottom(crossfaderHeight);
     crossfaderSlider.setBounds(crossfaderArea);
@@ -130,6 +161,29 @@ void MixerComponent::sliderValueChanged(juce::Slider* slider)
     if (slider == &crossfaderSlider && mixParams != nullptr)
     {
         mixParams->setCrossfader(static_cast<float>(crossfaderSlider.getValue()));
+    }
+}
+
+//==============================================================================
+void MixerComponent::timerCallback()
+{
+    // Get master levels from AudioEngine
+    auto& levels = audioEngine->getMeterLevels();
+
+    // Consume peaks and get RMS values for master output
+    float peakL = levels.master[0].consumePeak();
+    float rmsL = levels.master[0].getRms();
+    float peakR = levels.master[1].consumePeak();
+    float rmsR = levels.master[1].getRms();
+
+    // Update master meter
+    masterMeter.setLevels(peakL, rmsL, peakR, rmsR);
+
+    // Check and consume clip flag
+    bool clipped = levels.masterClipped.exchange(false, std::memory_order_relaxed);
+    if (clipped)
+    {
+        masterMeter.setClipped(true);
     }
 }
 
