@@ -32,11 +32,22 @@ public:
      * Analyze audio for BPM estimation.
      * Reads first 60 seconds into mono buffer for memory optimization.
      * This is a blocking operation - call from message thread during file load.
+     * Result is snapped to nearest musical BPM (whole number or 0.5).
      *
      * @param reader The audio format reader to analyze (not owned)
      * @return BpmResult with estimated BPM, confidence, and first beat time
      */
     BpmResult analyze(juce::AudioFormatReader* reader);
+
+    /**
+     * Snap raw BPM to nearest musical value.
+     * Most music is produced at whole BPMs (128, 140, 174) or halves (87.5).
+     * Rounds to nearest 0.5 if within tolerance, otherwise to nearest integer.
+     *
+     * @param rawBpm The raw detected BPM
+     * @return Snapped BPM value
+     */
+    static double snapToMusicalBpm(double rawBpm);
 
 private:
     /**

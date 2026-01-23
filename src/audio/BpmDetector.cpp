@@ -46,7 +46,26 @@ BpmResult BpmDetector::analyze(juce::AudioFormatReader* reader) {
     // Find first beat position
     double firstBeat = findFirstBeat(reader, estimatedBpm);
 
-    return { estimatedBpm, conf, lowConf, firstBeat };
+    // Snap to nearest musical BPM value
+    double snappedBpm = snapToMusicalBpm(estimatedBpm);
+
+    return { snappedBpm, conf, lowConf, firstBeat };
+}
+
+double BpmDetector::snapToMusicalBpm(double rawBpm) {
+    // Most music is at whole BPMs (128, 140, 174) or occasionally halves (87.5, 174.5)
+    // Round to nearest 0.5, then check if close enough to a whole number
+
+    // Round to nearest 0.5
+    double snappedToHalf = std::round(rawBpm * 2.0) / 2.0;
+
+    // If the half value is very close to a whole number (within 0.1), use the whole
+    double nearestWhole = std::round(rawBpm);
+    if (std::abs(snappedToHalf - nearestWhole) < 0.1) {
+        return nearestWhole;
+    }
+
+    return snappedToHalf;
 }
 
 double BpmDetector::calculateConfidence(const std::vector<double>& candidates) {
