@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-01-22)
 
 **Core value:** The app must never fail during a live performance
-**Current focus:** Phase 3 Complete - Ready for Phase 4
+**Current focus:** Phase 4 - Beat Detection + Grids
 
 ## Current Position
 
-Phase: 3 of 7 (Waveform Visualization) - COMPLETE
-Plan: 4 of 4 in current phase
-Status: Phase complete
-Last activity: 2026-01-23 - Completed 03-04-PLAN.md
+Phase: 4 of 7 (Beat Detection + Grids)
+Plan: 1 of 4 in current phase
+Status: In progress
+Last activity: 2026-01-23 - Completed 04-01-PLAN.md
 
-Progress: [██████████] ~50%
+Progress: [███████████░░░░] ~55%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 10
+- Total plans completed: 11
 - Average duration: 5.5 min
-- Total execution time: 63 min
+- Total execution time: 66 min
 
 **By Phase:**
 
@@ -30,10 +30,11 @@ Progress: [██████████] ~50%
 | 01-audio-foundation | 3 | 27min | 9min |
 | 02-dual-decks-mixing | 3 | 13min | 4.3min |
 | 03-waveform-visualization | 4 | 23min | 5.8min |
+| 04-beat-detection-grids | 1 | 3min | 3min |
 
 **Recent Trend:**
-- Last 5 plans: 5min, 4min, 2min, 2min, 15min
-- Note: 03-04 longer due to 4 checkpoint iterations
+- Last 5 plans: 4min, 2min, 2min, 15min, 3min
+- Note: 04-01 fast - data structures only, no UI
 
 *Updated after each plan completion*
 
@@ -75,6 +76,11 @@ Recent decisions affecting current work:
 - Pitch slider spans both waveforms vertically
 - Crossfader anchored to bottom of mixer
 - Mute buttons removed from mixer
+- 55-190 BPM range for DJ music tempo detection
+- 60 second max BPM analysis for memory optimization
+- Confidence derived from candidate spread with half/double detection
+- JSON sidecar format (.fk2) with version field for forward compatibility
+- Epsilon tolerance for float comparisons in BeatGrid
 
 ### Pending Todos
 
@@ -82,10 +88,10 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-None - Phase 3 complete. Ready for Phase 4 (Beat Analysis).
+None - Phase 4 in progress.
 
 ## Session Continuity
 
-Last session: 2026-01-23T01:35:00Z
-Stopped at: Completed 03-04-PLAN.md (Phase 3 complete)
+Last session: 2026-01-23T05:45:00Z
+Stopped at: Completed 04-01-PLAN.md
 Resume file: None
