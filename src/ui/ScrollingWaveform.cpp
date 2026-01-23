@@ -150,6 +150,14 @@ void ScrollingWaveform::mouseDown(const juce::MouseEvent& event)
         isSeeking = true;
         dragStartX = event.x;
         seekStartPosition = currentPosition;
+
+        // Initialize velocity tracking
+        lastDragX = event.x;
+        lastDragTime = juce::Time::currentTimeMillis();
+        velocity = 0.0;
+
+        // Stop any ongoing ballistics animation
+        stopTimer();
     }
 }
 
@@ -201,6 +209,19 @@ void ScrollingWaveform::mouseDrag(const juce::MouseEvent& event)
 
         if (onSeek)
             onSeek(seekTime);
+
+        // Calculate velocity for ballistics
+        juce::int64 now = juce::Time::currentTimeMillis();
+        juce::int64 timeDelta = now - lastDragTime;
+        if (timeDelta > 0)
+        {
+            double pixelDelta = event.x - lastDragX;
+            double timeDeltaSeconds = (pixelDelta / bounds.getWidth()) * visibleDuration;
+            // Velocity in seconds of audio per millisecond of real time
+            velocity = -timeDeltaSeconds / static_cast<double>(timeDelta);
+        }
+        lastDragX = event.x;
+        lastDragTime = now;
     }
 }
 
@@ -225,7 +246,16 @@ void ScrollingWaveform::mouseUp(const juce::MouseEvent& /*event*/)
             onGridChanged();
     }
 
-    isSeeking = false;
+    if (isSeeking)
+    {
+        isSeeking = false;
+
+        // Start ballistics animation if there's significant velocity
+        if (std::abs(velocity) > kVelocityThreshold && trackLength > 0.0)
+        {
+            startTimer(1000 / kBallisticsFrameRate);
+        }
+    }
 }
 
 //==============================================================================
@@ -343,4 +373,38 @@ void ScrollingWaveform::mouseWheelMove(const juce::MouseEvent& /*event*/,
     double newZoom = zoomLevel * zoomFactor;
 
     setZoomLevel(newZoom);
+}
+
+//==============================================================================
+void ScrollingWaveform::timerCallback()
+{
+    if (trackLength <= 0.0)
+    {
+        stopTimer();
+        velocity = 0.0;
+        return;
+    }
+
+    // Apply velocity to position
+    // velocity is in seconds of audio per millisecond, convert to per-frame
+    double frameInterval = 1000.0 / kBallisticsFrameRate;
+    double deltaTime = velocity * frameInterval;
+
+    double newPosition = currentPosition + deltaTime;
+    newPosition = juce::jlimit(0.0, trackLength, newPosition);
+
+    if (onSeek)
+        onSeek(newPosition);
+
+    // Apply damping
+    velocity *= kDamping;
+
+    // Stop when velocity drops below threshold or we hit track boundaries
+    if (std::abs(velocity) < kVelocityThreshold ||
+        (newPosition <= 0.0 && velocity < 0.0) ||
+        (newPosition >= trackLength && velocity > 0.0))
+    {
+        stopTimer();
+        velocity = 0.0;
+    }
 }

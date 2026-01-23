@@ -19,7 +19,8 @@
  * Note: Click-to-seek and hover tooltip are on OverviewWaveform instead,
  * since the overview shows the full track and is the appropriate place for seeking.
  */
-class ScrollingWaveform : public juce::Component
+class ScrollingWaveform : public juce::Component,
+                          private juce::Timer
 {
 public:
     //==============================================================================
@@ -95,6 +96,17 @@ private:
     bool isAdjustingBpm = false;
     int dragStartY = 0;
     double bpmAtDragStart = 0.0;
+
+    // Ballistics/momentum scrolling
+    double velocity = 0.0;           // Current velocity in seconds per frame
+    double lastDragX = 0.0;          // Last drag position for velocity calculation
+    juce::int64 lastDragTime = 0;    // Time of last drag event
+    static constexpr double kDamping = 0.92;        // Velocity multiplier per frame (0.9-0.98 typical)
+    static constexpr double kVelocityThreshold = 0.0001;  // Stop when velocity drops below this
+    static constexpr int kBallisticsFrameRate = 60;       // Timer frequency in Hz
+
+    // Timer callback for ballistics animation
+    void timerCallback() override;
 
     // Zoom limits
     static constexpr double minZoom = 2.0;
