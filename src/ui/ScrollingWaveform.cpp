@@ -287,12 +287,31 @@ void ScrollingWaveform::paint(juce::Graphics& g)
         // Calculate visible range (centered on current position)
         double visibleStart = getVisibleStart();
         double visibleEnd = getVisibleEnd();
+        double visibleDuration = visibleEnd - visibleStart;
 
-        // Draw waveform
-        g.setColour(waveformColour);
-        thumbnail.drawChannel(g, bounds,
-                              visibleStart, visibleEnd,
-                              0, 1.0f);
+        // Calculate the valid portion of visible range (within track bounds)
+        double validStart = juce::jmax(0.0, visibleStart);
+        double validEnd = juce::jmin(trackLength, visibleEnd);
+
+        // Only draw if there's a valid portion to draw
+        if (validEnd > validStart && visibleDuration > 0.0)
+        {
+            // Calculate pixel bounds for the valid portion
+            double startRatio = (validStart - visibleStart) / visibleDuration;
+            double endRatio = (validEnd - visibleStart) / visibleDuration;
+
+            int drawX = static_cast<int>(startRatio * bounds.getWidth());
+            int drawWidth = static_cast<int>((endRatio - startRatio) * bounds.getWidth());
+
+            // Create clipped bounds for waveform drawing
+            auto waveformBounds = bounds.withX(bounds.getX() + drawX).withWidth(drawWidth);
+
+            // Draw waveform only in valid region
+            g.setColour(waveformColour);
+            thumbnail.drawChannel(g, waveformBounds,
+                                  validStart, validEnd,
+                                  0, 1.0f);
+        }
 
         // Draw beat grid AFTER waveform but BEFORE playhead
         drawBeatGrid(g);
