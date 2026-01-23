@@ -78,7 +78,7 @@ Recent decisions affecting current work:
 
 ### Pending Todos
 
-None yet.
+1. **Improve scrolling waveform rendering** — Remove flickering effect in ScrollingWaveform display (ui)
 
 ### Blockers/Concerns
 
