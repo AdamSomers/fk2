@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "DeckAudioSource.h"
 #include "MixerParameters.h"
+#include "MeterLevels.h"
 
 //==============================================================================
 /**
@@ -38,6 +39,11 @@ public:
     const MixerParameters& getMixerParams() const { return mixParams; }
 
     //==============================================================================
+    // Level metering access (lock-free, safe from any thread)
+    MeterLevels& getMeterLevels() { return meterLevels; }
+    const MeterLevels& getMeterLevels() const { return meterLevels; }
+
+    //==============================================================================
     // AudioSource interface - mixes both decks
     void prepareToPlay(int samplesPerBlockExpected, double sampleRate) override;
     void releaseResources() override;
@@ -52,6 +58,10 @@ private:
     //==============================================================================
     // Lock-free mixer parameters
     MixerParameters mixParams;
+
+    //==============================================================================
+    // Lock-free level metering (updated by audio thread, read by UI thread)
+    MeterLevels meterLevels;
 
     //==============================================================================
     // Pre-allocated mixing buffers (avoid allocation on audio thread)

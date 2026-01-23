@@ -61,6 +61,18 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
     deckA.getNextAudioBlock(infoA);
     deckB.getNextAudioBlock(infoB);
 
+    // Calculate per-deck levels BEFORE gain is applied (pre-fader metering)
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        const float peakA = bufferA.getMagnitude(ch, 0, numSamples);
+        const float rmsA = bufferA.getRMSLevel(ch, 0, numSamples);
+        meterLevels.deckA[ch].update(peakA, rmsA);
+
+        const float peakB = bufferB.getMagnitude(ch, 0, numSamples);
+        const float rmsB = bufferB.getRMSLevel(ch, 0, numSamples);
+        meterLevels.deckB[ch].update(peakB, rmsB);
+    }
+
     // Read atomic parameters (lock-free)
     const float volA = mixParams.getVolumeA();
     const float volB = mixParams.getVolumeB();
@@ -90,5 +102,17 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
     {
         output->addFrom(ch, bufferToFill.startSample, bufferA, ch, 0, numSamples);
         output->addFrom(ch, bufferToFill.startSample, bufferB, ch, 0, numSamples);
+    }
+
+    // Calculate master output levels (post-mix)
+    for (int ch = 0; ch < juce::jmin(numChannels, 2); ++ch)
+    {
+        const float peakMaster = output->getMagnitude(ch, bufferToFill.startSample, numSamples);
+        const float rmsMaster = output->getRMSLevel(ch, bufferToFill.startSample, numSamples);
+        meterLevels.master[ch].update(peakMaster, rmsMaster);
+
+        // Clip detection: flag if master reaches 1.0 or above
+        if (peakMaster >= 1.0f)
+            meterLevels.masterClipped.store(true, std::memory_order_relaxed);
     }
 }
