@@ -110,8 +110,8 @@ void BPMDisplay::updateLabel()
         return;
 
     double adjusted = getAdjustedBPM();
-    // Format with one decimal place per user preference
-    juce::String text = juce::String(adjusted, 1);
+    // Format with two decimal places
+    juce::String text = juce::String(adjusted, 2);
     // Add "?" suffix for low confidence indication
     if (lowConfidence)
         text += "?";

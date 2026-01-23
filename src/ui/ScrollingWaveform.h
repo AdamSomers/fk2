@@ -51,6 +51,9 @@ public:
     // Callback for seek (position in seconds)
     std::function<void(double)> onSeek;
 
+    // Callback for BPM adjustment (delta in BPM)
+    std::function<void(double)> onBpmAdjust;
+
     //==============================================================================
     // Component interface
     void paint(juce::Graphics& g) override;
@@ -87,6 +90,11 @@ private:
     // Seek state for click+drag seeking
     bool isSeeking = false;
     double seekStartPosition = 0.0;  // Playback position when drag started
+
+    // BPM adjustment state (Shift+Cmd drag)
+    bool isAdjustingBpm = false;
+    int dragStartY = 0;
+    double bpmAtDragStart = 0.0;
 
     // Zoom limits
     static constexpr double minZoom = 2.0;

@@ -39,27 +39,17 @@ void ScrollingWaveform::setBeatGrid(fk2::BeatGrid* grid)
 
 double ScrollingWaveform::getVisibleStart() const
 {
+    // Always center on current position - no clamping
+    // This keeps the playhead fixed at center even at track start/end
     double halfVisible = zoomLevel / 2.0;
-    double start = currentPosition - halfVisible;
-
-    // Clamp to valid range
-    if (start < 0.0)
-        start = 0.0;
-    if (trackLength > 0.0 && start > trackLength - zoomLevel)
-        start = juce::jmax(0.0, trackLength - zoomLevel);
-
-    return start;
+    return currentPosition - halfVisible;
 }
 
 double ScrollingWaveform::getVisibleEnd() const
 {
-    double end = getVisibleStart() + zoomLevel;
-
-    // Clamp to track length
-    if (trackLength > 0.0 && end > trackLength)
-        end = trackLength;
-
-    return end;
+    // Always center on current position - no clamping
+    double halfVisible = zoomLevel / 2.0;
+    return currentPosition + halfVisible;
 }
 
 //==============================================================================
@@ -135,21 +125,31 @@ void ScrollingWaveform::mouseDown(const juce::MouseEvent& event)
         return;
     }
 
-    // Left-click: check if clicking on a beat marker to start drag
-    int beatIndex = (beatGrid != nullptr) ? findBeatAtPosition(event.x) : -1;
-    if (beatIndex >= 0)
+    // Check modifier keys for different drag modes
+    bool hasCmd = event.mods.isCommandDown();
+    bool hasShift = event.mods.isShiftDown();
+
+    if (hasShift && hasCmd && beatGrid != nullptr)
     {
+        // Shift+Cmd: BPM fine adjustment with vertical drag
+        isAdjustingBpm = true;
+        dragStartY = event.y;
+        bpmAtDragStart = beatGrid->getBpm();
+    }
+    else if (hasCmd && beatGrid != nullptr)
+    {
+        // Cmd: grid offset adjustment
         isDraggingBeat = true;
-        draggedBeatIndex = beatIndex;
+        draggedBeatIndex = 0;  // Not tracking specific beat, just grid offset
         dragStartX = event.x;
         dragStartTime = beatGrid->getFirstBeatTime();
     }
     else
     {
-        // Not on a beat marker - start content-dragging (seek)
+        // No modifiers: content-dragging (seek/scrub)
         isSeeking = true;
         dragStartX = event.x;
-        seekStartPosition = currentPosition;  // Record current playback position
+        seekStartPosition = currentPosition;
     }
 }
 
@@ -161,9 +161,25 @@ void ScrollingWaveform::mouseDrag(const juce::MouseEvent& event)
     if (bounds.getWidth() <= 0 || visibleDuration <= 0.0)
         return;
 
-    if (isDraggingBeat && beatGrid != nullptr)
+    if (isAdjustingBpm && beatGrid != nullptr)
     {
-        // Beat marker dragging - shift grid offset
+        // Shift+Cmd: BPM adjustment with vertical drag
+        // Drag up = increase BPM, drag down = decrease BPM
+        int deltaY = dragStartY - event.y;  // Inverted so up = positive
+        // Scale: 100 pixels = 1 BPM change (fine adjustment)
+        double deltaBpm = static_cast<double>(deltaY) / 100.0;
+        double newBpm = juce::jlimit(55.0, 190.0, bpmAtDragStart + deltaBpm);
+
+        beatGrid->setBpm(newBpm);
+
+        if (onBpmAdjust)
+            onBpmAdjust(newBpm);
+
+        repaint();
+    }
+    else if (isDraggingBeat && beatGrid != nullptr)
+    {
+        // Cmd: grid offset adjustment
         int deltaX = event.x - dragStartX;
         double deltaTime = (static_cast<double>(deltaX) / bounds.getWidth()) * visibleDuration;
 
@@ -190,6 +206,15 @@ void ScrollingWaveform::mouseDrag(const juce::MouseEvent& event)
 
 void ScrollingWaveform::mouseUp(const juce::MouseEvent& /*event*/)
 {
+    if (isAdjustingBpm)
+    {
+        isAdjustingBpm = false;
+
+        // Notify that grid changed (for auto-save)
+        if (onGridChanged)
+            onGridChanged();
+    }
+
     if (isDraggingBeat)
     {
         isDraggingBeat = false;
@@ -273,14 +298,8 @@ void ScrollingWaveform::paint(juce::Graphics& g)
         drawBeatGrid(g);
 
         // Draw fixed center playhead (white vertical line)
-        // Calculate playhead X position based on where currentPosition falls in visible range
-        double playheadRatio = 0.5;  // Default to center
-        if (visibleEnd > visibleStart)
-        {
-            playheadRatio = (currentPosition - visibleStart) / (visibleEnd - visibleStart);
-            playheadRatio = juce::jlimit(0.0, 1.0, playheadRatio);
-        }
-        int playheadX = static_cast<int>(playheadRatio * bounds.getWidth());
+        // Playhead is always at center since visible range is centered on currentPosition
+        int playheadX = bounds.getWidth() / 2;
 
         g.setColour(juce::Colours::white);
         g.drawVerticalLine(playheadX,

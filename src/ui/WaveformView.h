@@ -50,6 +50,9 @@ public:
     // Phase 4: Set callback when beat grid is modified (for auto-save)
     void setOnGridChanged(std::function<void()> callback);
 
+    // Phase 4: Set callback when BPM is adjusted via Shift+Cmd drag
+    void setOnBpmAdjust(std::function<void(double)> callback);
+
     //==============================================================================
     // Component interface
     void paint(juce::Graphics& g) override;

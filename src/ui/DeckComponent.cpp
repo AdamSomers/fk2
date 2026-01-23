@@ -92,6 +92,17 @@ void DeckComponent::initializeWaveform(juce::AudioFormatManager& formatManager)
         saveCurrentBeatGrid();
     });
 
+    // Wire BPM adjust callback for Shift+Cmd drag
+    waveformView->setOnBpmAdjust([this](double newBpm)
+    {
+        if (beatGrid != nullptr)
+        {
+            bpmDisplay.setBaseBPM(newBpm);
+            bpmDisplay.setLowConfidence(false);  // User adjusted = confident
+            saveCurrentBeatGrid();
+        }
+    });
+
     addAndMakeVisible(waveformView.get());
     resized();  // Re-layout to include waveform
 }

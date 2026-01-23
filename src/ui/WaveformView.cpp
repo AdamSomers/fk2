@@ -113,6 +113,11 @@ void WaveformView::setOnGridChanged(std::function<void()> callback)
     scrollingWaveform.onGridChanged = std::move(callback);
 }
 
+void WaveformView::setOnBpmAdjust(std::function<void(double)> callback)
+{
+    scrollingWaveform.onBpmAdjust = std::move(callback);
+}
+
 //==============================================================================
 void WaveformView::paint(juce::Graphics& g)
 {
