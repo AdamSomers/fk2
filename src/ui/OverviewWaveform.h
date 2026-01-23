@@ -1,0 +1,51 @@
+#pragma once
+
+#include <JuceHeader.h>
+#include <functional>
+
+//==============================================================================
+/**
+ * OverviewWaveform - Shows entire track with playhead marker and region box
+ *
+ * Displays the full waveform with:
+ * - Playhead position as vertical white line
+ * - Region box showing visible area in scrolling view
+ * - Click-to-seek functionality
+ */
+class OverviewWaveform : public juce::Component
+{
+public:
+    //==============================================================================
+    explicit OverviewWaveform(juce::AudioThumbnail& thumbnailRef);
+    ~OverviewWaveform() override = default;
+
+    //==============================================================================
+    // Position updates
+    void setPosition(double seconds);
+    void setTrackLength(double seconds);
+    void setVisibleRange(double start, double end);
+    void setWaveformColour(juce::Colour c);
+
+    //==============================================================================
+    // Component interface
+    void paint(juce::Graphics& g) override;
+    void mouseDown(const juce::MouseEvent& e) override;
+
+    //==============================================================================
+    // Seek callback - called when user clicks to seek
+    std::function<void(double)> onSeek;
+
+private:
+    //==============================================================================
+    juce::AudioThumbnail& thumbnail;
+
+    double currentPosition = 0.0;   // Playhead position in seconds
+    double trackLength = 0.0;       // Total track length in seconds
+    double visibleStart = 0.0;      // Start of visible region in scrolling view
+    double visibleEnd = 10.0;       // End of visible region in scrolling view
+
+    juce::Colour waveformColour { juce::Colour(0xff00bfff) };  // Default: cyan
+
+    //==============================================================================
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OverviewWaveform)
+};
