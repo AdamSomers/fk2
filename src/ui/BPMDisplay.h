@@ -38,6 +38,13 @@ public:
      */
     double getAdjustedBPM() const;
 
+    /**
+     * Set low confidence indicator (Phase 4 BPM detection)
+     * When true, displays visual feedback that BPM may need verification
+     * @param isLow True if detection confidence < 0.7
+     */
+    void setLowConfidence(bool isLow);
+
     //==============================================================================
     // Component interface
     void paint(juce::Graphics& g) override;
@@ -52,6 +59,7 @@ private:
     double playbackRate = 1.0;   // Current pitch/speed adjustment
 
     bool isEditing = false;      // For future manual entry support
+    bool lowConfidence = false;  // True when BPM detection confidence < 0.7
 
     juce::Label bpmLabel;        // Displays the BPM value
 

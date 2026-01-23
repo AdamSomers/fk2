@@ -34,12 +34,28 @@ double BPMDisplay::getAdjustedBPM() const
 }
 
 //==============================================================================
+void BPMDisplay::setLowConfidence(bool isLow)
+{
+    lowConfidence = isLow;
+    updateLabel();
+}
+
+//==============================================================================
 void BPMDisplay::updateLabel()
 {
     double adjusted = getAdjustedBPM();
     // Format with one decimal place per user preference
-    juce::String text = juce::String(adjusted, 1) + " BPM";
+    juce::String text = juce::String(adjusted, 1);
+    // Add "?" suffix for low confidence indication
+    if (lowConfidence)
+        text += "?";
     bpmLabel.setText(text, juce::dontSendNotification);
+
+    // Change text color to indicate confidence
+    if (lowConfidence)
+        bpmLabel.setColour(juce::Label::textColourId, juce::Colour(0xffff9933)); // Orange for uncertain
+    else
+        bpmLabel.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
 }
 
 //==============================================================================

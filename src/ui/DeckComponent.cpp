@@ -96,19 +96,58 @@ void DeckComponent::loadTrack(const juce::File& file)
     // Attempt to load
     if (deckAudioSource->loadFile(file))
     {
+        // Store current file for potential re-analyze
+        currentFile = file;
+
         // Update track name label
         trackNameLabel.setText(file.getFileName(), juce::dontSendNotification);
 
-        // Update pitch fader with base BPM (hardcode 120 for now - beat detection is Phase 4)
-        double baseBPM = 120.0;
+        // Phase 4: Load or detect BPM
+        auto sidecarPath = fk2::TrackMetadata::getSidecarPath(file);
+        auto metadata = fk2::TrackMetadata::loadFromFile(sidecarPath);
+
+        if (!metadata.hasValidBpm())
+        {
+            // No existing BPM - run detection
+            std::unique_ptr<juce::AudioFormatReader> reader(
+                deckAudioSource->getFormatManager().createReaderFor(file));
+
+            if (reader != nullptr)
+            {
+                fk2::BpmDetector detector;
+                auto result = detector.analyze(reader.get());
+
+                // Populate metadata from detection result
+                metadata.bpm = result.bpm;
+                metadata.bpmConfidence = result.confidence;
+                metadata.firstBeatTime = result.firstBeatTime;
+                metadata.bpmUserEdited = false;
+
+                // Save to sidecar immediately
+                metadata.saveToFile(sidecarPath);
+            }
+        }
+
+        // Create beat grid from metadata
+        beatGrid = std::make_unique<fk2::BeatGrid>(
+            metadata.bpm,
+            metadata.firstBeatTime,
+            metadata.downbeatPosition);
+
+        // Update pitch fader and BPM display with detected BPM
+        double baseBPM = metadata.hasValidBpm() ? metadata.bpm : 120.0;
         pitchFader.setBaseBPM(baseBPM);
         bpmDisplay.setBaseBPM(baseBPM);
+
+        // Set low confidence indicator (confidence < 0.7)
+        bpmDisplay.setLowConfidence(metadata.bpmConfidence < 0.7);
 
         // Update waveform view with loaded file
         if (waveformView != nullptr)
         {
             waveformView->setFile(file);
             waveformView->setTrackLength(deckAudioSource->getLength());
+            waveformView->setBeatGrid(beatGrid.get());
         }
 
         // Update time display with track length
@@ -120,7 +159,57 @@ void DeckComponent::loadTrack(const juce::File& file)
     else
     {
         // File is supported format but failed to load (corrupt or unreadable)
+        beatGrid.reset();
+        currentFile = juce::File();
+        if (waveformView != nullptr)
+            waveformView->setBeatGrid(nullptr);
         ErrorDialog::showGenericFormatError(file, this);
+    }
+}
+
+//==============================================================================
+void DeckComponent::resetBeatGrid()
+{
+    if (!currentFile.existsAsFile())
+        return;
+
+    // Delete existing sidecar file
+    auto sidecarPath = fk2::TrackMetadata::getSidecarPath(currentFile);
+    sidecarPath.deleteFile();
+
+    // Re-run detection
+    std::unique_ptr<juce::AudioFormatReader> reader(
+        deckAudioSource->getFormatManager().createReaderFor(currentFile));
+
+    if (reader != nullptr)
+    {
+        fk2::BpmDetector detector;
+        auto result = detector.analyze(reader.get());
+
+        // Create fresh metadata
+        fk2::TrackMetadata metadata;
+        metadata.bpm = result.bpm;
+        metadata.bpmConfidence = result.confidence;
+        metadata.firstBeatTime = result.firstBeatTime;
+        metadata.bpmUserEdited = false;
+
+        // Save to sidecar
+        metadata.saveToFile(sidecarPath);
+
+        // Update beat grid
+        beatGrid = std::make_unique<fk2::BeatGrid>(
+            metadata.bpm,
+            metadata.firstBeatTime,
+            metadata.downbeatPosition);
+
+        // Update UI
+        double baseBPM = metadata.hasValidBpm() ? metadata.bpm : 120.0;
+        pitchFader.setBaseBPM(baseBPM);
+        bpmDisplay.setBaseBPM(baseBPM);
+        bpmDisplay.setLowConfidence(metadata.bpmConfidence < 0.7);
+
+        if (waveformView != nullptr)
+            waveformView->setBeatGrid(beatGrid.get());
     }
 }
 

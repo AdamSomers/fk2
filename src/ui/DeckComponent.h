@@ -7,6 +7,9 @@
 #include "TimeDisplay.h"
 #include "BPMDisplay.h"
 #include "../audio/DeckAudioSource.h"
+#include "../audio/BpmDetector.h"
+#include "../audio/TrackMetadata.h"
+#include "../audio/BeatGrid.h"
 
 // Forward declaration
 class AudioEngine;
@@ -64,6 +67,10 @@ public:
     // Timer callback for UI updates
     void timerCallback() override;
 
+    //==============================================================================
+    // Reset beat grid - re-runs BPM detection and clears sidecar
+    void resetBeatGrid();
+
 private:
     //==============================================================================
     void updatePlayingState();
@@ -94,6 +101,10 @@ private:
 
     // Waveform color based on deck identity
     juce::Colour waveformColour;
+
+    // Phase 4: BPM detection and beat grid
+    std::unique_ptr<fk2::BeatGrid> beatGrid;
+    juce::File currentFile;  // Track loaded file for re-analyze
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeckComponent)
