@@ -33,10 +33,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Mixer
 
-- [ ] **MIX-01**: User can adjust volume per deck via fader
+- [x] **MIX-01**: User can adjust volume per deck via fader
 - [ ] **MIX-02**: User can adjust master output volume
-- [ ] **MIX-03**: User can blend decks using crossfader
-- [ ] **MIX-04**: User can mute individual decks
+- [x] **MIX-03**: User can blend decks using crossfader
+- [x] **MIX-04**: User can mute individual decks
 
 ### Sync
 
@@ -136,10 +136,10 @@ Which phases cover which requirements. Updated during roadmap creation.
 | BEAT-02 | Phase 4 | Pending |
 | BEAT-03 | Phase 4 | Pending |
 | BEAT-04 | Phase 4 | Pending |
-| MIX-01 | Phase 2 | Pending |
-| MIX-02 | Phase 2 | Pending |
-| MIX-03 | Phase 2 | Pending |
-| MIX-04 | Phase 2 | Pending |
+| MIX-01 | Phase 2 | Complete |
+| MIX-02 | Phase 2 | Deferred |
+| MIX-03 | Phase 2 | Complete |
+| MIX-04 | Phase 2 | Complete |
 | SYNC-01 | Phase 5 | Pending |
 | SYNC-02 | Phase 5 | Pending |
 | SYNC-03 | Phase 5 | Pending |
@@ -167,4 +167,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-01-22*
-*Last updated: 2026-01-22 after Phase 1 complete*
+*Last updated: 2026-01-22 after Phase 2 complete*
