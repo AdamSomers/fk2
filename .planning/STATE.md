@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-01-22)
 
 **Core value:** The app must never fail during a live performance
-**Current focus:** Phase 2 Complete - Ready for Phase 3
+**Current focus:** Phase 3 - Waveform Visualization
 
 ## Current Position
 
-Phase: 2 of 7 (Dual Decks + Mixing) - COMPLETE
-Plan: 3 of 3 in current phase - COMPLETE
-Status: Phase complete
-Last activity: 2026-01-22 - Completed 02-03-PLAN.md
+Phase: 3 of 7 (Waveform Visualization)
+Plan: 1 of 4 in current phase
+Status: In progress
+Last activity: 2026-01-22 - Completed 03-01-PLAN.md
 
-Progress: [██████░░░░] ~30%
+Progress: [███████░░░] ~35%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 6
-- Average duration: 7 min
-- Total execution time: 40 min
+- Total plans completed: 7
+- Average duration: 6.3 min
+- Total execution time: 44 min
 
 **By Phase:**
 
@@ -29,9 +29,10 @@ Progress: [██████░░░░] ~30%
 |-------|-------|-------|----------|
 | 01-audio-foundation | 3 | 27min | 9min |
 | 02-dual-decks-mixing | 3 | 13min | 4.3min |
+| 03-waveform-visualization | 1 | 4min | 4min |
 
 **Recent Trend:**
-- Last 5 plans: 8min, 4min, 15min, 4min, 5min
+- Last 5 plans: 4min, 15min, 4min, 5min, 4min
 - Trend: stable
 
 *Updated after each plan completion*
@@ -57,6 +58,9 @@ Recent decisions affecting current work:
 - dB display shows -inf for values below -60dB threshold
 - DeckId enum for deck identity rather than string labels
 - 40%/20%/40% layout proportions for deck/mixer/deck
+- Pre-fader metering: deck levels measured before volume/crossfader applied
+- Compare-and-swap for peak accumulation between UI reads
+- consumePeak() provides atomic read-and-reset for peak hold display
 
 ### Pending Todos
 
@@ -64,10 +68,10 @@ None yet.
 
 ### Blockers/Concerns
 
-None - Phase 2 complete. Ready for Phase 3 (Waveform Visualization).
+None - Level metering infrastructure complete. Ready for 03-02 (Level Meter UI).
 
 ## Session Continuity
 
-Last session: 2026-01-22T22:32:00Z
-Stopped at: Completed 02-03-PLAN.md (Phase 2 complete)
+Last session: 2026-01-22T22:39:00Z
+Stopped at: Completed 03-01-PLAN.md
 Resume file: None
