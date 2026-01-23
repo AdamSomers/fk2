@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 ## Current Position
 
 Phase: 4 of 7 (Beat Detection + Grids)
-Plan: 1 of 4 in current phase
+Plan: 2 of 4 in current phase
 Status: In progress
-Last activity: 2026-01-23 - Completed 04-01-PLAN.md
+Last activity: 2026-01-23 - Completed 04-02-PLAN.md
 
-Progress: [███████████░░░░] ~55%
+Progress: [████████████░░░] ~60%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 11
+- Total plans completed: 12
 - Average duration: 5.5 min
-- Total execution time: 66 min
+- Total execution time: 72 min
 
 **By Phase:**
 
@@ -30,11 +30,11 @@ Progress: [███████████░░░░] ~55%
 | 01-audio-foundation | 3 | 27min | 9min |
 | 02-dual-decks-mixing | 3 | 13min | 4.3min |
 | 03-waveform-visualization | 4 | 23min | 5.8min |
-| 04-beat-detection-grids | 1 | 3min | 3min |
+| 04-beat-detection-grids | 2 | 9min | 4.5min |
 
 **Recent Trend:**
-- Last 5 plans: 4min, 2min, 2min, 15min, 3min
-- Note: 04-01 fast - data structures only, no UI
+- Last 5 plans: 2min, 2min, 15min, 3min, 6min
+- Note: 04-02 moderate - UI integration with detection
 
 *Updated after each plan completion*
 
@@ -81,6 +81,9 @@ Recent decisions affecting current work:
 - Confidence derived from candidate spread with half/double detection
 - JSON sidecar format (.fk2) with version field for forward compatibility
 - Epsilon tolerance for float comparisons in BeatGrid
+- Beat grid render order: after waveform, before playhead
+- Low confidence indicator: orange text + "?" suffix for confidence < 0.7
+- Beat visual styling: downbeats 3px/0.9 alpha, regular 1px/0.5 alpha
 
 ### Pending Todos
 
@@ -92,6 +95,6 @@ None - Phase 4 in progress.
 
 ## Session Continuity
 
-Last session: 2026-01-23T05:45:00Z
-Stopped at: Completed 04-01-PLAN.md
+Last session: 2026-01-23T05:50:54Z
+Stopped at: Completed 04-02-PLAN.md
 Resume file: None
