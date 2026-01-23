@@ -104,6 +104,11 @@ void WaveformView::setBeatGrid(fk2::BeatGrid* grid)
     scrollingWaveform.setBeatGrid(grid);
 }
 
+void WaveformView::setOnGridChanged(std::function<void()> callback)
+{
+    scrollingWaveform.onGridChanged = std::move(callback);
+}
+
 //==============================================================================
 void WaveformView::paint(juce::Graphics& g)
 {

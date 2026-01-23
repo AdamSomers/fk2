@@ -76,6 +76,7 @@ private:
     void updatePlayingState();
     void showFileChooser();
     bool isAcceptedAudioFormat(const juce::String& filename);
+    void saveCurrentBeatGrid();  // Save beat grid to sidecar file
 
     //==============================================================================
     DeckAudioSource* deckAudioSource;  // Not owned
@@ -105,6 +106,7 @@ private:
     // Phase 4: BPM detection and beat grid
     std::unique_ptr<fk2::BeatGrid> beatGrid;
     juce::File currentFile;  // Track loaded file for re-analyze
+    juce::TextButton resetBpmButton { "Reset" };
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeckComponent)

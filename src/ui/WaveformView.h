@@ -47,6 +47,9 @@ public:
     // Phase 4: Set beat grid for scrolling waveform rendering
     void setBeatGrid(fk2::BeatGrid* grid);
 
+    // Phase 4: Set callback when beat grid is modified (for auto-save)
+    void setOnGridChanged(std::function<void()> callback);
+
     //==============================================================================
     // Component interface
     void paint(juce::Graphics& g) override;

@@ -50,6 +50,22 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
     addAndMakeVisible(timeDisplay);
     addAndMakeVisible(bpmDisplay);
 
+    // Configure reset button
+    resetBpmButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));
+    resetBpmButton.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
+    resetBpmButton.onClick = [this]() { resetBeatGrid(); };
+    addAndMakeVisible(resetBpmButton);
+
+    // Wire BPMDisplay callback for manual BPM changes
+    bpmDisplay.onBpmManuallyChanged = [this](double newBpm)
+    {
+        if (beatGrid != nullptr)
+        {
+            beatGrid->setBpm(newBpm);
+            saveCurrentBeatGrid();
+        }
+    };
+
     // Enable keyboard focus for space bar shortcut
     setWantsKeyboardFocus(true);
 
@@ -69,6 +85,12 @@ void DeckComponent::initializeWaveform(juce::AudioFormatManager& formatManager)
     {
         deckAudioSource->setPosition(position);
     };
+
+    // Wire grid changed callback for auto-save
+    waveformView->setOnGridChanged([this]()
+    {
+        saveCurrentBeatGrid();
+    });
 
     addAndMakeVisible(waveformView.get());
     resized();  // Re-layout to include waveform
@@ -297,10 +319,13 @@ void DeckComponent::resized()
 
     area.removeFromTop(gap);
 
-    // Transport row: play/pause button with BPM on right
+    // Transport row: play/pause button with BPM and Reset on right
     auto transportRow = area.removeFromTop(transportHeight);
     auto bpmArea = transportRow.removeFromRight(bpmWidth);
     bpmDisplay.setBounds(bpmArea);
+    transportRow.removeFromRight(gap);
+    constexpr int resetWidth = 45;
+    resetBpmButton.setBounds(transportRow.removeFromRight(resetWidth));
     transportRow.removeFromRight(gap);
     transportControls.setBounds(transportRow);
 
@@ -413,4 +438,25 @@ bool DeckComponent::isAcceptedAudioFormat(const juce::String& filename)
         || lower.endsWith(".aiff")
         || lower.endsWith(".aif")
         || lower.endsWith(".flac");
+}
+
+//==============================================================================
+void DeckComponent::saveCurrentBeatGrid()
+{
+    if (!currentFile.existsAsFile() || beatGrid == nullptr)
+        return;
+
+    auto sidecarPath = fk2::TrackMetadata::getSidecarPath(currentFile);
+
+    // Load existing metadata to preserve other fields
+    auto metadata = fk2::TrackMetadata::loadFromFile(sidecarPath);
+
+    // Update beat grid fields
+    metadata.bpm = beatGrid->getBpm();
+    metadata.firstBeatTime = beatGrid->getFirstBeatTime();
+    metadata.downbeatPosition = beatGrid->getDownbeatPosition();
+    metadata.bpmUserEdited = true;
+
+    // Save to sidecar
+    metadata.saveToFile(sidecarPath);
 }
