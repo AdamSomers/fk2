@@ -146,23 +146,10 @@ void ScrollingWaveform::mouseDown(const juce::MouseEvent& event)
     }
     else
     {
-        // Not on a beat marker - start seeking
+        // Not on a beat marker - start content-dragging (seek)
         isSeeking = true;
         dragStartX = event.x;
-
-        // Seek to clicked position immediately
-        auto bounds = getLocalBounds();
-        if (bounds.getWidth() > 0 && trackLength > 0.0)
-        {
-            double visibleStart = getVisibleStart();
-            double visibleDuration = getVisibleEnd() - visibleStart;
-            double clickRatio = static_cast<double>(event.x) / bounds.getWidth();
-            double seekTime = visibleStart + (clickRatio * visibleDuration);
-            seekTime = juce::jlimit(0.0, trackLength, seekTime);
-
-            if (onSeek)
-                onSeek(seekTime);
-        }
+        seekStartPosition = currentPosition;  // Record current playback position
     }
 }
 
@@ -187,10 +174,13 @@ void ScrollingWaveform::mouseDrag(const juce::MouseEvent& event)
     }
     else if (isSeeking && trackLength > 0.0)
     {
-        // Seeking - update playback position
-        double visibleStart = getVisibleStart();
-        double clickRatio = static_cast<double>(event.x) / bounds.getWidth();
-        double seekTime = visibleStart + (clickRatio * visibleDuration);
+        // Content-dragging: drag right = see earlier content (seek backward)
+        // drag left = see later content (seek forward)
+        int deltaX = event.x - dragStartX;
+        double deltaTime = (static_cast<double>(deltaX) / bounds.getWidth()) * visibleDuration;
+
+        // Subtract delta because dragging right should show earlier time
+        double seekTime = seekStartPosition - deltaTime;
         seekTime = juce::jlimit(0.0, trackLength, seekTime);
 
         if (onSeek)

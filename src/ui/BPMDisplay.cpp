@@ -105,6 +105,10 @@ void BPMDisplay::labelTextChanged(juce::Label* labelThatHasChanged)
 //==============================================================================
 void BPMDisplay::updateLabel()
 {
+    // Don't update text while user is editing - it cancels the edit
+    if (bpmLabel.isBeingEdited())
+        return;
+
     double adjusted = getAdjustedBPM();
     // Format with one decimal place per user preference
     juce::String text = juce::String(adjusted, 1);

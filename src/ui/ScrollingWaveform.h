@@ -86,6 +86,7 @@ private:
 
     // Seek state for click+drag seeking
     bool isSeeking = false;
+    double seekStartPosition = 0.0;  // Playback position when drag started
 
     // Zoom limits
     static constexpr double minZoom = 2.0;
