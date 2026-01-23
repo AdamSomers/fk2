@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 ## Current Position
 
 Phase: 3 of 7 (Waveform Visualization)
-Plan: 2 of 4 in current phase
+Plan: 3 of 4 in current phase
 Status: In progress
-Last activity: 2026-01-23 - Completed 03-02-PLAN.md
+Last activity: 2026-01-23 - Completed 03-03-PLAN.md
 
-Progress: [███████░░░] ~40%
+Progress: [████████░░] ~45%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 8
-- Average duration: 5.8 min
-- Total execution time: 46 min
+- Total plans completed: 9
+- Average duration: 5.3 min
+- Total execution time: 48 min
 
 **By Phase:**
 
@@ -29,10 +29,10 @@ Progress: [███████░░░] ~40%
 |-------|-------|-------|----------|
 | 01-audio-foundation | 3 | 27min | 9min |
 | 02-dual-decks-mixing | 3 | 13min | 4.3min |
-| 03-waveform-visualization | 2 | 6min | 3min |
+| 03-waveform-visualization | 3 | 8min | 2.7min |
 
 **Recent Trend:**
-- Last 5 plans: 15min, 4min, 5min, 4min, 2min
+- Last 5 plans: 4min, 5min, 4min, 2min, 2min
 - Trend: improving
 
 *Updated after each plan completion*
@@ -65,6 +65,9 @@ Recent decisions affecting current work:
 - 30ms timer for smooth waveform region box sync
 - CDJ-style fixed center playhead in scrolling view
 - Zoom range 2-30 seconds for scrolling view
+- Peak hold ~3 seconds (90 frames at 30Hz timer)
+- Remaining time adjusts for playback rate (visual countdown speed)
+- Elapsed time is rate-independent (actual file position)
 
 ### Pending Todos
 
@@ -72,10 +75,10 @@ None yet.
 
 ### Blockers/Concerns
 
-None - Waveform components complete. Ready for 03-03 (Level Meter UI).
+None - Visual feedback components complete. Ready for 03-04 (Deck Integration).
 
 ## Session Continuity
 
-Last session: 2026-01-23T01:15:30Z
-Stopped at: Completed 03-02-PLAN.md
+Last session: 2026-01-23T01:19:43Z
+Stopped at: Completed 03-03-PLAN.md
 Resume file: None
