@@ -11,6 +11,7 @@
  * - Playhead position as vertical white line
  * - Region box showing visible area in scrolling view
  * - Click-to-seek functionality
+ * - Hover tooltip showing time at cursor position
  */
 class OverviewWaveform : public juce::Component
 {
@@ -30,6 +31,8 @@ public:
     // Component interface
     void paint(juce::Graphics& g) override;
     void mouseDown(const juce::MouseEvent& e) override;
+    void mouseMove(const juce::MouseEvent& e) override;
+    void mouseExit(const juce::MouseEvent& e) override;
 
     //==============================================================================
     // Seek callback - called when user clicks to seek
@@ -37,12 +40,16 @@ public:
 
 private:
     //==============================================================================
+    juce::String formatTime(double seconds) const;
+
+    //==============================================================================
     juce::AudioThumbnail& thumbnail;
 
     double currentPosition = 0.0;   // Playhead position in seconds
     double trackLength = 0.0;       // Total track length in seconds
     double visibleStart = 0.0;      // Start of visible region in scrolling view
     double visibleEnd = 10.0;       // End of visible region in scrolling view
+    double hoverTime = -1.0;        // Time at cursor position (-1 if not hovering)
 
     juce::Colour waveformColour { juce::Colour(0xff00bfff) };  // Default: cyan
 

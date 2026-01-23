@@ -71,6 +71,39 @@ void OverviewWaveform::paint(juce::Graphics& g)
         g.drawVerticalLine(static_cast<int>(playheadX),
                            static_cast<float>(bounds.getY()),
                            static_cast<float>(bounds.getBottom()));
+
+        // Draw hover line and time tooltip if hovering
+        if (hoverTime >= 0.0)
+        {
+            // Calculate hover X position
+            float hoverX = static_cast<float>((hoverTime / trackLength) * bounds.getWidth());
+
+            // Draw hover line (semi-transparent)
+            g.setColour(juce::Colours::white.withAlpha(0.5f));
+            g.drawVerticalLine(static_cast<int>(hoverX),
+                               static_cast<float>(bounds.getY()),
+                               static_cast<float>(bounds.getBottom()));
+
+            // Draw time tooltip
+            juce::String timeStr = formatTime(hoverTime);
+            int tooltipWidth = 70;
+            int tooltipHeight = 18;
+
+            // Position tooltip above hover line, clamped to bounds
+            int tooltipX = static_cast<int>(hoverX) - tooltipWidth / 2;
+            tooltipX = juce::jlimit(0, bounds.getWidth() - tooltipWidth, tooltipX);
+
+            juce::Rectangle<int> tooltipRect(tooltipX, 5, tooltipWidth, tooltipHeight);
+
+            // Tooltip background
+            g.setColour(juce::Colour(0xdd000000));
+            g.fillRoundedRectangle(tooltipRect.toFloat(), 3.0f);
+
+            // Tooltip text
+            g.setColour(juce::Colours::white);
+            g.setFont(juce::FontOptions(11.0f));
+            g.drawText(timeStr, tooltipRect, juce::Justification::centred);
+        }
     }
     else
     {
@@ -94,4 +127,36 @@ void OverviewWaveform::mouseDown(const juce::MouseEvent& e)
 
         onSeek(seekPosition);
     }
+}
+
+void OverviewWaveform::mouseMove(const juce::MouseEvent& e)
+{
+    if (trackLength > 0.0)
+    {
+        // Calculate time at cursor position
+        double ratio = static_cast<double>(e.x) / static_cast<double>(getWidth());
+        hoverTime = ratio * trackLength;
+
+        // Clamp to valid range
+        hoverTime = juce::jlimit(0.0, trackLength, hoverTime);
+
+        repaint();
+    }
+}
+
+void OverviewWaveform::mouseExit(const juce::MouseEvent& /*e*/)
+{
+    hoverTime = -1.0;
+    repaint();
+}
+
+//==============================================================================
+juce::String OverviewWaveform::formatTime(double seconds) const
+{
+    int totalMs = static_cast<int>(seconds * 1000.0);
+    int mins = totalMs / 60000;
+    int secs = (totalMs % 60000) / 1000;
+    int ms = (totalMs % 1000) / 10;  // Show centiseconds
+
+    return juce::String::formatted("%02d:%02d.%02d", mins, secs, ms);
 }

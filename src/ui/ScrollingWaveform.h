@@ -1,7 +1,6 @@
 #pragma once
 
 #include <JuceHeader.h>
-#include <functional>
 
 //==============================================================================
 /**
@@ -10,8 +9,9 @@
  * Displays a zoomed waveform that scrolls past a fixed center playhead:
  * - Fixed center playhead (white vertical line)
  * - Mouse wheel zoom (2-30 seconds range)
- * - Hover tooltip showing time at cursor
- * - Click-to-seek functionality
+ *
+ * Note: Click-to-seek and hover tooltip are on OverviewWaveform instead,
+ * since the overview shows the full track and is the appropriate place for seeking.
  */
 class ScrollingWaveform : public juce::Component
 {
@@ -39,27 +39,16 @@ public:
     //==============================================================================
     // Component interface
     void paint(juce::Graphics& g) override;
-    void mouseDown(const juce::MouseEvent& e) override;
-    void mouseMove(const juce::MouseEvent& e) override;
-    void mouseExit(const juce::MouseEvent& e) override;
     void mouseWheelMove(const juce::MouseEvent& event,
                         const juce::MouseWheelDetails& wheel) override;
 
-    //==============================================================================
-    // Seek callback - called when user clicks to seek
-    std::function<void(double)> onSeek;
-
 private:
-    //==============================================================================
-    juce::String formatTime(double seconds) const;
-
     //==============================================================================
     juce::AudioThumbnail& thumbnail;
 
     double currentPosition = 0.0;    // Playhead position in seconds
     double trackLength = 0.0;        // Total track length in seconds
     double zoomLevel = 10.0;         // Seconds visible in view (adjustable 2-30)
-    double hoverTime = -1.0;         // Time at cursor position (-1 if not hovering)
 
     juce::Colour waveformColour { juce::Colour(0xff00bfff) };  // Default: cyan
 
