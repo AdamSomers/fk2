@@ -17,12 +17,12 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Visual
 
-- [ ] **VIS-01**: User sees waveform display with playhead for each deck
+- [x] **VIS-01**: User sees waveform display with playhead for each deck
 - [ ] **VIS-02**: User sees beat grid overlay on waveform
-- [ ] **VIS-03**: User sees current BPM adjusted for playback rate
-- [ ] **VIS-04**: User sees elapsed and remaining time
-- [ ] **VIS-05**: User sees level meters per deck with peak hold
-- [ ] **VIS-06**: User sees master level meter with clip indicator
+- [x] **VIS-03**: User sees current BPM adjusted for playback rate
+- [x] **VIS-04**: User sees elapsed and remaining time
+- [x] **VIS-05**: User sees level meters per deck with peak hold
+- [x] **VIS-06**: User sees master level meter with clip indicator
 
 ### Beat System
 
@@ -126,12 +126,12 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DECK-03 | Phase 1 | Complete |
 | DECK-04 | Phase 6 | Pending |
 | DECK-05 | Phase 1 | Complete |
-| VIS-01 | Phase 3 | Pending |
+| VIS-01 | Phase 3 | Complete |
 | VIS-02 | Phase 4 | Pending |
-| VIS-03 | Phase 3 | Pending |
-| VIS-04 | Phase 3 | Pending |
-| VIS-05 | Phase 3 | Pending |
-| VIS-06 | Phase 3 | Pending |
+| VIS-03 | Phase 3 | Complete |
+| VIS-04 | Phase 3 | Complete |
+| VIS-05 | Phase 3 | Complete |
+| VIS-06 | Phase 3 | Complete |
 | BEAT-01 | Phase 4 | Pending |
 | BEAT-02 | Phase 4 | Pending |
 | BEAT-03 | Phase 4 | Pending |
@@ -167,4 +167,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-01-22*
-*Last updated: 2026-01-22 after Phase 2 complete*
+*Last updated: 2026-01-23 after Phase 3 complete*
