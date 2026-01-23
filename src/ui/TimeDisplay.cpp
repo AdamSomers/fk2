@@ -48,35 +48,36 @@ void TimeDisplay::paint(juce::Graphics& g)
     g.setColour(juce::Colour(0xff1a1a1a));
     g.fillRect(bounds);
 
-    // Layout: two rows
-    float rowHeight = bounds.getHeight() / 2.0f;
-    float labelWidth = 70.0f;
+    // Horizontal layout: ELAPSED label | time | gap | REMAIN label | time
+    float halfWidth = bounds.getWidth() / 2.0f;
+    float labelWidth = 55.0f;
+    float padding = 5.0f;
 
-    // Elapsed time (top row)
-    auto elapsedRow = bounds.removeFromTop(rowHeight);
+    // Elapsed time (left half)
+    auto elapsedArea = bounds.removeFromLeft(halfWidth);
 
     g.setColour(juce::Colour(0xff888888));
     g.setFont(juce::FontOptions(10.0f));
-    g.drawText("ELAPSED", elapsedRow.removeFromLeft(labelWidth),
+    g.drawText("ELAPSED", elapsedArea.removeFromLeft(labelWidth).reduced(padding, 0.0f),
                juce::Justification::centredRight);
 
     g.setColour(juce::Colours::lightgrey);
     g.setFont(timeFont);
-    g.drawText(formatTime(elapsedSeconds), elapsedRow.reduced(4.0f, 0.0f),
+    g.drawText(formatTime(elapsedSeconds), elapsedArea.reduced(padding, 0.0f),
                juce::Justification::centredLeft);
 
-    // Remaining time (bottom row)
-    auto remainingRow = bounds;
+    // Remaining time (right half)
+    auto remainingArea = bounds;
 
     g.setColour(juce::Colour(0xff888888));
     g.setFont(juce::FontOptions(10.0f));
-    g.drawText("REMAIN", remainingRow.removeFromLeft(labelWidth),
+    g.drawText("REMAIN", remainingArea.removeFromLeft(labelWidth).reduced(padding, 0.0f),
                juce::Justification::centredRight);
 
     g.setColour(juce::Colours::lightgrey);
     g.setFont(timeFont);
     // Show remaining with negative prefix to indicate countdown
-    g.drawText(formatTime(-remainingSeconds), remainingRow.reduced(4.0f, 0.0f),
+    g.drawText(formatTime(-remainingSeconds), remainingArea.reduced(padding, 0.0f),
                juce::Justification::centredLeft);
 }
 

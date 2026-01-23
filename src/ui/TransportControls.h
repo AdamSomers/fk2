@@ -5,10 +5,11 @@
 
 //==============================================================================
 /**
- * TransportControls - Play/Pause/Stop buttons for a deck
+ * TransportControls - Single play/pause toggle button for a deck
  *
- * Provides transport control buttons with callbacks for playback control.
- * Play button highlights when active.
+ * Consolidated transport control: single button toggles between play and pause.
+ * Button is lit (green) when playing, unlit (dark) when paused.
+ * Fixed height of 40px - does not scale with component dimensions.
  */
 class TransportControls : public juce::Component
 {
@@ -18,14 +19,16 @@ public:
     ~TransportControls() override = default;
 
     //==============================================================================
-    // Callbacks for transport actions
-    std::function<void()> onPlay;
-    std::function<void()> onPause;
-    std::function<void()> onStop;
+    // Callback for play/pause toggle
+    std::function<void()> onPlayPause;
 
     //==============================================================================
-    // Update play button state to show playing status
+    // Update button state to show playing status (lit = playing)
     void setPlaying(bool isPlaying);
+
+    //==============================================================================
+    // Fixed button height
+    static constexpr int kButtonHeight = 40;
 
     //==============================================================================
     // Component interface
@@ -33,9 +36,8 @@ public:
 
 private:
     //==============================================================================
-    juce::TextButton playButton { "Play" };
-    juce::TextButton pauseButton { "Pause" };
-    juce::TextButton stopButton { "Stop" };
+    juce::TextButton playPauseButton { "PLAY" };
+    bool currentlyPlaying = false;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TransportControls)

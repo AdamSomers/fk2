@@ -13,23 +13,13 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
     jassert(deckAudioSource != nullptr);
     jassert(audioEngine != nullptr);
 
-    // Wire transport controls to deck audio source
-    transportControls.onPlay = [this]()
+    // Wire transport controls to deck audio source (single play/pause toggle)
+    transportControls.onPlayPause = [this]()
     {
-        deckAudioSource->play();
-        updatePlayingState();
-    };
-
-    transportControls.onPause = [this]()
-    {
-        deckAudioSource->pause();
-        updatePlayingState();
-    };
-
-    transportControls.onStop = [this]()
-    {
-        // Stop pauses in place (does NOT jump to cue)
-        deckAudioSource->stop();
+        if (deckAudioSource->isPlaying())
+            deckAudioSource->pause();
+        else
+            deckAudioSource->play();
         updatePlayingState();
     };
 
@@ -189,15 +179,21 @@ void DeckComponent::resized()
 
     area.removeFromTop(5);  // Gap
 
-    // Waveform area: ~55% of remaining height for dual waveforms
+    // Waveform area: ~45% of remaining height for dual waveforms
     if (waveformView != nullptr)
     {
-        int waveformHeight = static_cast<int>(area.getHeight() * 0.55f);
+        int waveformHeight = static_cast<int>(area.getHeight() * 0.45f);
         waveformView->setBounds(area.removeFromTop(waveformHeight));
         area.removeFromTop(5);  // Gap
     }
 
-    // Bottom row: Time | Transport | Pitch | BPM | Meter
+    // Time display row: directly under waveform, full width, horizontal layout
+    // Height of 35px for elapsed/remaining side by side
+    auto timeRow = area.removeFromTop(35);
+    timeDisplay.setBounds(timeRow);
+    area.removeFromTop(5);  // Gap
+
+    // Bottom row: Transport | Pitch | BPM | Meter
     auto bottomRow = area;
 
     // Level meter on right side (narrow vertical)
@@ -215,12 +211,7 @@ void DeckComponent::resized()
     pitchFader.setBounds(pitchArea);
     bottomRow.removeFromRight(5);  // Gap
 
-    // Time display on left
-    auto timeArea = bottomRow.removeFromLeft(100);
-    timeDisplay.setBounds(timeArea);
-    bottomRow.removeFromLeft(5);  // Gap
-
-    // Transport controls in remaining center space
+    // Transport controls - fixed height button in remaining space
     transportControls.setBounds(bottomRow);
 }
 
