@@ -3,7 +3,14 @@
 #include <JuceHeader.h>
 #include "TransportControls.h"
 #include "PitchFader.h"
+#include "WaveformView.h"
+#include "LevelMeter.h"
+#include "TimeDisplay.h"
+#include "BPMDisplay.h"
 #include "../audio/DeckAudioSource.h"
+
+// Forward declaration
+class AudioEngine;
 
 //==============================================================================
 /**
@@ -18,6 +25,8 @@ enum class DeckId { A, B };
  * Combines TransportControls, PitchFader, and file loading via drag-drop
  * or file picker. Implements keyboard shortcut (Space bar = play/pause).
  * Displays deck identity (A/B) for visual clarity in dual-deck layout.
+ *
+ * Phase 3 additions: WaveformView, LevelMeter, TimeDisplay, BPMDisplay
  */
 class DeckComponent : public juce::Component,
                       public juce::FileDragAndDropTarget,
@@ -25,8 +34,12 @@ class DeckComponent : public juce::Component,
 {
 public:
     //==============================================================================
-    DeckComponent(DeckAudioSource* deckSource, DeckId id);
+    DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, DeckId id);
     ~DeckComponent() override = default;
+
+    //==============================================================================
+    // Initialize waveform after AudioFormatManager is available
+    void initializeWaveform(juce::AudioFormatManager& formatManager);
 
     //==============================================================================
     // Load a track file
@@ -60,6 +73,7 @@ private:
 
     //==============================================================================
     DeckAudioSource* deckAudioSource;  // Not owned
+    AudioEngine* audioEngine;          // Not owned - for accessing meter levels
     DeckId deckId;
 
     TransportControls transportControls;
@@ -67,11 +81,20 @@ private:
     juce::TextButton loadButton { "Load" };
     juce::Label trackNameLabel;
 
+    // Phase 3 visualization components
+    std::unique_ptr<WaveformView> waveformView;  // Created after formatManager available
+    LevelMeter levelMeter;
+    TimeDisplay timeDisplay;
+    BPMDisplay bpmDisplay;
+
     // File chooser must persist during async operation
     std::unique_ptr<juce::FileChooser> fileChooser;
 
     // Visual feedback for drag-drop
     bool isDragOver = false;
+
+    // Waveform color based on deck identity
+    juce::Colour waveformColour;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeckComponent)

@@ -1,12 +1,17 @@
 #include "DeckComponent.h"
 #include "ErrorDialog.h"
+#include "../audio/AudioEngine.h"
+#include "../audio/MeterLevels.h"
 
 //==============================================================================
-DeckComponent::DeckComponent(DeckAudioSource* deckSource, DeckId id)
+DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, DeckId id)
     : deckAudioSource(deckSource),
-      deckId(id)
+      audioEngine(engine),
+      deckId(id),
+      waveformColour(id == DeckId::A ? juce::Colour(0xff00bfff) : juce::Colour(0xffff8c00))
 {
     jassert(deckAudioSource != nullptr);
+    jassert(audioEngine != nullptr);
 
     // Wire transport controls to deck audio source
     transportControls.onPlay = [this]()
@@ -51,11 +56,33 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, DeckId id)
     trackNameLabel.setFont(juce::FontOptions(14.0f));
     addAndMakeVisible(trackNameLabel);
 
+    // Add visualization components (waveformView created later via initializeWaveform)
+    addAndMakeVisible(levelMeter);
+    addAndMakeVisible(timeDisplay);
+    addAndMakeVisible(bpmDisplay);
+
     // Enable keyboard focus for space bar shortcut
     setWantsKeyboardFocus(true);
 
-    // Start timer for UI updates (play button state)
-    startTimer(100);
+    // Start timer for UI updates at ~30Hz for smooth visual updates
+    startTimer(33);
+}
+
+//==============================================================================
+void DeckComponent::initializeWaveform(juce::AudioFormatManager& formatManager)
+{
+    // Create waveform view with formatManager reference
+    waveformView = std::make_unique<WaveformView>(formatManager);
+    waveformView->setWaveformColour(waveformColour);
+
+    // Wire seek callback to deck audio source
+    waveformView->onSeek = [this](double position)
+    {
+        deckAudioSource->setPosition(position);
+    };
+
+    addAndMakeVisible(waveformView.get());
+    resized();  // Re-layout to include waveform
 }
 
 //==============================================================================
@@ -84,7 +111,19 @@ void DeckComponent::loadTrack(const juce::File& file)
         trackNameLabel.setText(file.getFileName(), juce::dontSendNotification);
 
         // Update pitch fader with base BPM (hardcode 120 for now - beat detection is Phase 4)
-        pitchFader.setBaseBPM(120.0);
+        double baseBPM = 120.0;
+        pitchFader.setBaseBPM(baseBPM);
+        bpmDisplay.setBaseBPM(baseBPM);
+
+        // Update waveform view with loaded file
+        if (waveformView != nullptr)
+        {
+            waveformView->setFile(file);
+            waveformView->setTrackLength(deckAudioSource->getLength());
+        }
+
+        // Update time display with track length
+        timeDisplay.setTime(0.0, deckAudioSource->getLength(), 1.0);
 
         // Update play state
         updatePlayingState();
@@ -141,24 +180,48 @@ void DeckComponent::resized()
 {
     auto area = getLocalBounds().reduced(10);
 
-    // Top row: Load button and track name
+    // Top row: Load button and track name (leave space for deck label)
     auto topRow = area.removeFromTop(30);
+    topRow.removeFromLeft(60);  // Space for "DECK A/B" label
     loadButton.setBounds(topRow.removeFromLeft(60));
     topRow.removeFromLeft(10);  // Gap
     trackNameLabel.setBounds(topRow);
 
-    area.removeFromTop(10);  // Gap
+    area.removeFromTop(5);  // Gap
 
-    // Main area: Transport controls and pitch fader
-    auto mainArea = area;
+    // Waveform area: ~55% of remaining height for dual waveforms
+    if (waveformView != nullptr)
+    {
+        int waveformHeight = static_cast<int>(area.getHeight() * 0.55f);
+        waveformView->setBounds(area.removeFromTop(waveformHeight));
+        area.removeFromTop(5);  // Gap
+    }
 
-    // Pitch fader on the right
-    pitchFader.setBounds(mainArea.removeFromRight(80));
+    // Bottom row: Time | Transport | Pitch | BPM | Meter
+    auto bottomRow = area;
 
-    mainArea.removeFromRight(10);  // Gap
+    // Level meter on right side (narrow vertical)
+    auto meterArea = bottomRow.removeFromRight(40);
+    levelMeter.setBounds(meterArea);
+    bottomRow.removeFromRight(5);  // Gap
 
-    // Transport controls in remaining space (top portion)
-    transportControls.setBounds(mainArea.removeFromTop(40));
+    // BPM display next to meter
+    auto bpmArea = bottomRow.removeFromRight(70);
+    bpmDisplay.setBounds(bpmArea);
+    bottomRow.removeFromRight(5);  // Gap
+
+    // Pitch fader
+    auto pitchArea = bottomRow.removeFromRight(80);
+    pitchFader.setBounds(pitchArea);
+    bottomRow.removeFromRight(5);  // Gap
+
+    // Time display on left
+    auto timeArea = bottomRow.removeFromLeft(100);
+    timeDisplay.setBounds(timeArea);
+    bottomRow.removeFromLeft(5);  // Gap
+
+    // Transport controls in remaining center space
+    transportControls.setBounds(bottomRow);
 }
 
 //==============================================================================
@@ -206,6 +269,39 @@ void DeckComponent::timerCallback()
 {
     // Update play button state to match actual playback state
     updatePlayingState();
+
+    // Get current playback state
+    double position = deckAudioSource->getPosition();
+    double length = deckAudioSource->getLength();
+    double rate = deckAudioSource->getPlaybackRate();
+
+    // Update waveform position
+    if (waveformView != nullptr)
+    {
+        waveformView->setPosition(position);
+    }
+
+    // Update time display
+    timeDisplay.setTime(position, length, rate);
+
+    // Update BPM display with current playback rate
+    bpmDisplay.setPlaybackRate(rate);
+
+    // Update level meter from AudioEngine
+    auto& levels = audioEngine->getMeterLevels();
+
+    // Select the appropriate deck's levels
+    ChannelLevels* deckLevels = (deckId == DeckId::A)
+        ? levels.deckA
+        : levels.deckB;
+
+    // Consume peaks and get RMS values
+    float peakL = deckLevels[0].consumePeak();
+    float rmsL = deckLevels[0].getRms();
+    float peakR = deckLevels[1].consumePeak();
+    float rmsR = deckLevels[1].getRms();
+
+    levelMeter.setLevels(peakL, rmsL, peakR, rmsR);
 }
 
 void DeckComponent::updatePlayingState()
