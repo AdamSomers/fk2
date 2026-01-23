@@ -7,9 +7,13 @@ WaveformView::WaveformView(juce::AudioFormatManager& fm)
     // Register for thumbnail updates
     thumbnail.addChangeListener(this);
 
-    // Wire onSeek callback from overview waveform to forward to parent
-    // (Only overview supports seeking since it shows the full track)
+    // Wire onSeek callback from both waveforms to forward to parent
     overviewWaveform.onSeek = [this](double pos)
+    {
+        if (onSeek)
+            onSeek(pos);
+    };
+    scrollingWaveform.onSeek = [this](double pos)
     {
         if (onSeek)
             onSeek(pos);

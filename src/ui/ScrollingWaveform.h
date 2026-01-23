@@ -48,6 +48,9 @@ public:
     // Callback when grid is modified (for auto-save)
     std::function<void()> onGridChanged;
 
+    // Callback for seek (position in seconds)
+    std::function<void(double)> onSeek;
+
     //==============================================================================
     // Component interface
     void paint(juce::Graphics& g) override;
@@ -76,10 +79,13 @@ private:
     fk2::BeatGrid* beatGrid = nullptr;
 
     // Drag state for beat marker shifting
-    bool isDragging = false;
+    bool isDraggingBeat = false;
     int draggedBeatIndex = -1;
     int dragStartX = 0;
     double dragStartTime = 0.0;  // firstBeatTime at drag start
+
+    // Seek state for click+drag seeking
+    bool isSeeking = false;
 
     // Zoom limits
     static constexpr double minZoom = 2.0;

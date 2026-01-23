@@ -110,11 +110,10 @@ void ScrollingWaveform::showBeatContextMenu(const juce::MouseEvent& event)
         {
             if (result == 1 && beatGrid != nullptr)
             {
-                // Calculate new downbeat position based on which beat in the bar this is
-                // beatIndex % 4 gives position within bar (0-3)
-                // We want this beat to become beat 0 (downbeat)
-                int currentPosInBar = beatIndex % 4;
-                int newDownbeat = (4 - currentPosInBar) % 4;
+                // Calculate new downbeat position so clicked beat becomes downbeat
+                // isDownbeat() checks (beatIndex - downbeatPosition) % 4 == 0
+                // So we need downbeatPosition = beatIndex % 4
+                int newDownbeat = beatIndex % 4;
 
                 beatGrid->setDownbeatPosition(newDownbeat);
                 repaint();
@@ -128,60 +127,90 @@ void ScrollingWaveform::showBeatContextMenu(const juce::MouseEvent& event)
 //==============================================================================
 void ScrollingWaveform::mouseDown(const juce::MouseEvent& event)
 {
-    if (beatGrid == nullptr)
-        return;
-
-    // Right-click: show context menu
+    // Right-click: show context menu (only for beat markers)
     if (event.mods.isPopupMenu())
     {
-        showBeatContextMenu(event);
+        if (beatGrid != nullptr)
+            showBeatContextMenu(event);
         return;
     }
 
     // Left-click: check if clicking on a beat marker to start drag
-    int beatIndex = findBeatAtPosition(event.x);
+    int beatIndex = (beatGrid != nullptr) ? findBeatAtPosition(event.x) : -1;
     if (beatIndex >= 0)
     {
-        isDragging = true;
+        isDraggingBeat = true;
         draggedBeatIndex = beatIndex;
         dragStartX = event.x;
         dragStartTime = beatGrid->getFirstBeatTime();
+    }
+    else
+    {
+        // Not on a beat marker - start seeking
+        isSeeking = true;
+        dragStartX = event.x;
+
+        // Seek to clicked position immediately
+        auto bounds = getLocalBounds();
+        if (bounds.getWidth() > 0 && trackLength > 0.0)
+        {
+            double visibleStart = getVisibleStart();
+            double visibleDuration = getVisibleEnd() - visibleStart;
+            double clickRatio = static_cast<double>(event.x) / bounds.getWidth();
+            double seekTime = visibleStart + (clickRatio * visibleDuration);
+            seekTime = juce::jlimit(0.0, trackLength, seekTime);
+
+            if (onSeek)
+                onSeek(seekTime);
+        }
     }
 }
 
 void ScrollingWaveform::mouseDrag(const juce::MouseEvent& event)
 {
-    if (!isDragging || beatGrid == nullptr)
-        return;
-
     auto bounds = getLocalBounds();
     double visibleDuration = getVisibleEnd() - getVisibleStart();
 
     if (bounds.getWidth() <= 0 || visibleDuration <= 0.0)
         return;
 
-    // Calculate time delta from pixel delta
-    int deltaX = event.x - dragStartX;
-    double deltaTime = (static_cast<double>(deltaX) / bounds.getWidth()) * visibleDuration;
+    if (isDraggingBeat && beatGrid != nullptr)
+    {
+        // Beat marker dragging - shift grid offset
+        int deltaX = event.x - dragStartX;
+        double deltaTime = (static_cast<double>(deltaX) / bounds.getWidth()) * visibleDuration;
 
-    // Shift grid offset
-    double newFirstBeatTime = dragStartTime + deltaTime;
-    beatGrid->setFirstBeatTime(newFirstBeatTime);
+        double newFirstBeatTime = dragStartTime + deltaTime;
+        beatGrid->setFirstBeatTime(newFirstBeatTime);
 
-    repaint();
+        repaint();
+    }
+    else if (isSeeking && trackLength > 0.0)
+    {
+        // Seeking - update playback position
+        double visibleStart = getVisibleStart();
+        double clickRatio = static_cast<double>(event.x) / bounds.getWidth();
+        double seekTime = visibleStart + (clickRatio * visibleDuration);
+        seekTime = juce::jlimit(0.0, trackLength, seekTime);
+
+        if (onSeek)
+            onSeek(seekTime);
+    }
 }
 
 void ScrollingWaveform::mouseUp(const juce::MouseEvent& /*event*/)
 {
-    if (isDragging)
+    if (isDraggingBeat)
     {
-        isDragging = false;
+        isDraggingBeat = false;
         draggedBeatIndex = -1;
 
         // Notify that grid changed (for auto-save)
         if (onGridChanged)
             onGridChanged();
     }
+
+    isSeeking = false;
 }
 
 //==============================================================================

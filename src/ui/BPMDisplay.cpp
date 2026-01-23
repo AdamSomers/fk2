@@ -130,7 +130,7 @@ void BPMDisplay::paint(juce::Graphics& g)
     g.fillRect(bounds);
 
     // "BPM" label at top in smaller font
-    auto labelArea = bounds.removeFromTop(16.0f);
+    auto labelArea = bounds.removeFromTop(14.0f);
     g.setColour(juce::Colour(0xff888888));
     g.setFont(juce::FontOptions(10.0f));
     g.drawText("BPM", labelArea, juce::Justification::centred);
@@ -142,23 +142,24 @@ void BPMDisplay::resized()
     auto bounds = getLocalBounds();
 
     // Small label area at top for "BPM" text (drawn in paint)
-    bounds.removeFromTop(16);
+    bounds.removeFromTop(14);
 
-    // Layout: [-] [bpmLabel] [+]
-    constexpr int buttonWidth = 18;
-    constexpr int buttonHeight = 18;
+    // Layout: [-] [bpmLabel] [+] with buttons at bottom
+    constexpr int buttonWidth = 20;
+    constexpr int buttonHeight = 16;
 
-    // Get the vertical center area for buttons and label
+    // Get the content area
     auto contentArea = bounds.reduced(2, 0);
 
     // Position buttons at bottom of content area
-    auto buttonRow = contentArea.removeFromBottom(buttonHeight + 2);
+    auto buttonRow = contentArea.removeFromBottom(buttonHeight);
 
     // Minus button on left
     minusButton.setBounds(buttonRow.removeFromLeft(buttonWidth));
     // Plus button on right
     plusButton.setBounds(buttonRow.removeFromRight(buttonWidth));
 
-    // bpmLabel takes remaining center area
+    // bpmLabel takes remaining center area (with some padding from buttons)
+    contentArea.removeFromBottom(2);
     bpmLabel.setBounds(contentArea);
 }

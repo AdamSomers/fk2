@@ -284,10 +284,10 @@ void DeckComponent::resized()
     constexpr int topRowHeight = 30;
     constexpr int overviewHeight = 60;
     constexpr int scrollingHeight = 80;
-    constexpr int timeRowHeight = 35;
+    constexpr int infoRowHeight = 50;  // Taller row for time + BPM
     constexpr int transportHeight = TransportControls::kButtonHeight;
     constexpr int pitchWidth = 50;
-    constexpr int bpmWidth = 70;
+    constexpr int bpmWidth = 75;
     constexpr int gap = 5;
 
     // Top row: Load button and track name (leave space for deck label)
@@ -313,18 +313,17 @@ void DeckComponent::resized()
 
     area.removeFromTop(gap);
 
-    // Time display row
-    auto timeRow = area.removeFromTop(timeRowHeight);
-    timeDisplay.setBounds(timeRow);
+    // Info row: Time display on left, BPM display on right (taller for visibility)
+    auto infoRow = area.removeFromTop(infoRowHeight);
+    bpmDisplay.setBounds(infoRow.removeFromRight(bpmWidth));
+    infoRow.removeFromRight(gap);
+    timeDisplay.setBounds(infoRow);
 
     area.removeFromTop(gap);
 
-    // Transport row: play/pause button with BPM and Reset on right
+    // Transport row: play/pause button and reset button
     auto transportRow = area.removeFromTop(transportHeight);
-    auto bpmArea = transportRow.removeFromRight(bpmWidth);
-    bpmDisplay.setBounds(bpmArea);
-    transportRow.removeFromRight(gap);
-    constexpr int resetWidth = 45;
+    constexpr int resetWidth = 55;
     resetBpmButton.setBounds(transportRow.removeFromRight(resetWidth));
     transportRow.removeFromRight(gap);
     transportControls.setBounds(transportRow);
