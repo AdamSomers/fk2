@@ -6,7 +6,7 @@ BPMDisplay::BPMDisplay()
     // Configure BPM label
     bpmLabel.setJustificationType(juce::Justification::centred);
     bpmLabel.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
-    bpmLabel.setFont(juce::FontOptions(18.0f).withStyle(juce::Font::bold));
+    bpmLabel.setFont(juce::FontOptions(18.0f));
     addAndMakeVisible(bpmLabel);
 
     // Set initial display

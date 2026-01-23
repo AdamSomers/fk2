@@ -34,6 +34,8 @@ target_sources(Fk2
         src/audio/DeckAudioSource.cpp
         src/audio/AudioEngine.h
         src/audio/AudioEngine.cpp
+        src/audio/MixerParameters.h
+        src/audio/MeterLevels.h
         src/ui/TransportControls.h
         src/ui/TransportControls.cpp
         src/ui/PitchFader.h
@@ -48,6 +50,19 @@ target_sources(Fk2
         src/ui/VolumeFader.cpp
         src/ui/MixerComponent.h
         src/ui/MixerComponent.cpp
+        # Phase 3: Waveform visualization components
+        src/ui/OverviewWaveform.h
+        src/ui/OverviewWaveform.cpp
+        src/ui/ScrollingWaveform.h
+        src/ui/ScrollingWaveform.cpp
+        src/ui/WaveformView.h
+        src/ui/WaveformView.cpp
+        src/ui/LevelMeter.h
+        src/ui/LevelMeter.cpp
+        src/ui/TimeDisplay.h
+        src/ui/TimeDisplay.cpp
+        src/ui/BPMDisplay.h
+        src/ui/BPMDisplay.cpp
 )
 
 # Compile definitions

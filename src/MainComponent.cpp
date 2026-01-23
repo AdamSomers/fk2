@@ -3,9 +3,9 @@
 
 //==============================================================================
 MainComponent::MainComponent()
-    : deckComponentA(&audioEngine.getDeckA(), DeckId::A),
-      deckComponentB(&audioEngine.getDeckB(), DeckId::B),
-      mixerComponent(&audioEngine.getMixerParams())
+    : deckComponentA(&audioEngine.getDeckA(), &audioEngine, DeckId::A),
+      deckComponentB(&audioEngine.getDeckB(), &audioEngine, DeckId::B),
+      mixerComponent(&audioEngine.getMixerParams(), &audioEngine)
 {
     // Initialize application properties for persistent settings
     juce::PropertiesFile::Options options;
@@ -32,7 +32,13 @@ MainComponent::MainComponent()
     // Attempt to load preferred device after audio is set up
     loadPreferredDevice();
 
-    setSize(1200, 600);  // Wider for dual-deck layout
+    // Initialize waveform views now that audio is set up
+    // WaveformView needs AudioFormatManager which is owned by DeckAudioSource
+    deckComponentA.initializeWaveform(audioEngine.getDeckA().getFormatManager());
+    deckComponentB.initializeWaveform(audioEngine.getDeckB().getFormatManager());
+
+    // Taller window to accommodate waveforms
+    setSize(1200, 700);
 }
 
 MainComponent::~MainComponent()

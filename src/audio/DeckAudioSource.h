@@ -49,6 +49,9 @@ public:
     juce::int64 getFileLengthInSamples() const { return fileLengthInSamples; }
     bool hasFileLoaded() const { return readerSource != nullptr; }
 
+    // Access to format manager for WaveformView initialization
+    juce::AudioFormatManager& getFormatManager() { return formatManager; }
+
     //==============================================================================
     // AudioSource interface
     void prepareToPlay(int samplesPerBlockExpected, double sampleRate) override;

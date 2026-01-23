@@ -47,7 +47,7 @@ private:
     double remainingSeconds = 0.0;
 
     // Font for stable-width time display
-    juce::Font timeFont { juce::FontOptions(14.0f).withStyle(juce::Font::plain) };
+    juce::Font timeFont { juce::FontOptions(14.0f) };
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TimeDisplay)
