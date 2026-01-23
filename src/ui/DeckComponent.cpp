@@ -1,7 +1,6 @@
 #include "DeckComponent.h"
 #include "ErrorDialog.h"
 #include "../audio/AudioEngine.h"
-#include "../audio/MeterLevels.h"
 
 //==============================================================================
 DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, DeckId id)
@@ -11,7 +10,7 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
       waveformColour(id == DeckId::A ? juce::Colour(0xff00bfff) : juce::Colour(0xffff8c00))
 {
     jassert(deckAudioSource != nullptr);
-    jassert(audioEngine != nullptr);
+    juce::ignoreUnused(audioEngine);  // Reserved for future use (meter levels moved to MixerComponent)
 
     // Wire transport controls to deck audio source (single play/pause toggle)
     transportControls.onPlayPause = [this]()
@@ -47,7 +46,7 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
     addAndMakeVisible(trackNameLabel);
 
     // Add visualization components (waveformView created later via initializeWaveform)
-    addAndMakeVisible(levelMeter);
+    // Note: levelMeter moved to MixerComponent
     addAndMakeVisible(timeDisplay);
     addAndMakeVisible(bpmDisplay);
 
@@ -170,49 +169,70 @@ void DeckComponent::resized()
 {
     auto area = getLocalBounds().reduced(10);
 
+    // Layout constants
+    constexpr int topRowHeight = 30;
+    constexpr int overviewHeight = 60;
+    constexpr int scrollingHeight = 80;
+    constexpr int timeRowHeight = 35;
+    constexpr int transportHeight = TransportControls::kButtonHeight;
+    constexpr int pitchWidth = 50;
+    constexpr int bpmWidth = 70;
+    constexpr int gap = 5;
+
     // Top row: Load button and track name (leave space for deck label)
-    auto topRow = area.removeFromTop(30);
+    auto topRow = area.removeFromTop(topRowHeight);
     topRow.removeFromLeft(60);  // Space for "DECK A/B" label
     loadButton.setBounds(topRow.removeFromLeft(60));
-    topRow.removeFromLeft(10);  // Gap
+    topRow.removeFromLeft(gap);
     trackNameLabel.setBounds(topRow);
 
-    area.removeFromTop(5);  // Gap
+    area.removeFromTop(gap);
 
-    // Waveform area: ~45% of remaining height for dual waveforms
+    // Overview waveform: full width, fixed height
+    auto overviewArea = area.removeFromTop(overviewHeight);
+
+    area.removeFromTop(gap);
+
+    // Scrolling waveform row: waveform on left, pitch slider on right
+    auto scrollingRow = area.removeFromTop(scrollingHeight);
+    auto pitchArea = scrollingRow.removeFromRight(pitchWidth);
+    scrollingRow.removeFromRight(gap);
+    auto scrollingArea = scrollingRow;
+
+    area.removeFromTop(gap);
+
+    // Time display row
+    auto timeRow = area.removeFromTop(timeRowHeight);
+    timeDisplay.setBounds(timeRow);
+
+    area.removeFromTop(gap);
+
+    // Transport row: play/pause button with BPM on right
+    auto transportRow = area.removeFromTop(transportHeight);
+    auto bpmArea = transportRow.removeFromRight(bpmWidth);
+    bpmDisplay.setBounds(bpmArea);
+    transportRow.removeFromRight(gap);
+    transportControls.setBounds(transportRow);
+
+    // Position pitch fader (absolute position since it's outside waveform view)
+    pitchFader.setBounds(pitchArea);
+
+    // WaveformView: position to cover both overview and scrolling areas
+    // But we need to leave room for pitch slider in the scrolling row
     if (waveformView != nullptr)
     {
-        int waveformHeight = static_cast<int>(area.getHeight() * 0.45f);
-        waveformView->setBounds(area.removeFromTop(waveformHeight));
-        area.removeFromTop(5);  // Gap
+        // WaveformView expects overview at top, scrolling below
+        // We need the scrolling part to stop before the pitch slider
+        // Total height = overview + gap + scrolling
+        int waveformTotalHeight = overviewHeight + gap + scrollingHeight;
+
+        // Width needs to account for pitch slider space in scrolling row
+        // Overview spans full width, but scrolling is narrower
+        // We'll set WaveformView to full width and adjust internally
+        waveformView->setBounds(overviewArea.getX(), overviewArea.getY(),
+                                scrollingArea.getWidth(),  // Narrow to leave room for pitch
+                                waveformTotalHeight);
     }
-
-    // Time display row: directly under waveform, full width, horizontal layout
-    // Height of 35px for elapsed/remaining side by side
-    auto timeRow = area.removeFromTop(35);
-    timeDisplay.setBounds(timeRow);
-    area.removeFromTop(5);  // Gap
-
-    // Bottom row: Transport | Pitch | BPM | Meter
-    auto bottomRow = area;
-
-    // Level meter on right side (narrow vertical)
-    auto meterArea = bottomRow.removeFromRight(40);
-    levelMeter.setBounds(meterArea);
-    bottomRow.removeFromRight(5);  // Gap
-
-    // BPM display next to meter
-    auto bpmArea = bottomRow.removeFromRight(70);
-    bpmDisplay.setBounds(bpmArea);
-    bottomRow.removeFromRight(5);  // Gap
-
-    // Pitch fader
-    auto pitchArea = bottomRow.removeFromRight(80);
-    pitchFader.setBounds(pitchArea);
-    bottomRow.removeFromRight(5);  // Gap
-
-    // Transport controls - fixed height button in remaining space
-    transportControls.setBounds(bottomRow);
 }
 
 //==============================================================================
@@ -278,21 +298,7 @@ void DeckComponent::timerCallback()
     // Update BPM display with current playback rate
     bpmDisplay.setPlaybackRate(rate);
 
-    // Update level meter from AudioEngine
-    auto& levels = audioEngine->getMeterLevels();
-
-    // Select the appropriate deck's levels
-    ChannelLevels* deckLevels = (deckId == DeckId::A)
-        ? levels.deckA
-        : levels.deckB;
-
-    // Consume peaks and get RMS values
-    float peakL = deckLevels[0].consumePeak();
-    float rmsL = deckLevels[0].getRms();
-    float peakR = deckLevels[1].consumePeak();
-    float rmsR = deckLevels[1].getRms();
-
-    levelMeter.setLevels(peakL, rmsL, peakR, rmsR);
+    // Note: Level meter updates moved to MixerComponent
 }
 
 void DeckComponent::updatePlayingState()

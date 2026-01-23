@@ -4,7 +4,6 @@
 #include "TransportControls.h"
 #include "PitchFader.h"
 #include "WaveformView.h"
-#include "LevelMeter.h"
 #include "TimeDisplay.h"
 #include "BPMDisplay.h"
 #include "../audio/DeckAudioSource.h"
@@ -83,7 +82,7 @@ private:
 
     // Phase 3 visualization components
     std::unique_ptr<WaveformView> waveformView;  // Created after formatManager available
-    LevelMeter levelMeter;
+    // Note: LevelMeter moved to MixerComponent for consolidated mixer layout
     TimeDisplay timeDisplay;
     BPMDisplay bpmDisplay;
 

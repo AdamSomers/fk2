@@ -11,22 +11,18 @@ class AudioEngine;
 
 //==============================================================================
 /**
- * MixerComponent - Center mixer section with crossfader, volume faders, and master meter
+ * MixerComponent - Center mixer section with crossfader, volume faders, and level meters
  *
  * Contains two vertical volume faders (one per deck), mute buttons, a
- * horizontal crossfader, and master level meter. All controls wire directly
- * to MixerParameters for lock-free audio thread communication.
+ * horizontal crossfader, and level meters for both decks and master.
+ * All controls wire directly to MixerParameters for lock-free audio thread communication.
  *
  * Layout:
- *   +----------------+
- *   |   VOL A  VOL B |
- *   |    |  |  |  |  |
- *   |    |  |  |  |  |
- *   |   [A]    [B]   |  <- mute buttons
- *   | [===+===]      |  <- crossfader
- *   |    MASTER      |
- *   | [level meter]  |  <- Phase 3 addition
- *   +----------------+
+ *   +---------------------------------------+
+ *   | [A Meter] [Vol A] [Master] [Vol B] [B Meter] |
+ *   |          [Mute A]        [Mute B]           |
+ *   |           [    Crossfader     ]             |
+ *   +---------------------------------------+
  */
 class MixerComponent : public juce::Component,
                        public juce::Slider::Listener,
@@ -64,8 +60,10 @@ private:
     juce::TextButton muteButtonA { "A" };
     juce::TextButton muteButtonB { "B" };
 
-    // Phase 3: Master level meter
+    // Phase 3: Level meters (deck A, master, deck B in horizontal layout)
+    LevelMeter deckAMeter;
     LevelMeter masterMeter;
+    LevelMeter deckBMeter;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MixerComponent)

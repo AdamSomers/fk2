@@ -80,8 +80,10 @@ MixerComponent::MixerComponent(MixerParameters* params, AudioEngine* engine)
     addAndMakeVisible(muteButtonB);
 
     //--------------------------------------------------------------------------
-    // Phase 3: Add master level meter
+    // Phase 3: Add level meters (all three: deck A, master, deck B)
+    addAndMakeVisible(deckAMeter);
     addAndMakeVisible(masterMeter);
+    addAndMakeVisible(deckBMeter);
 
     // Start timer at ~30Hz for smooth meter updates
     startTimer(33);
@@ -93,28 +95,25 @@ void MixerComponent::paint(juce::Graphics& g)
     // Dark background matching overall UI theme
     g.fillAll(juce::Colour(0xff2a2a2a));
 
-    // Calculate layout to find crossfader area
+    // Calculate layout to find crossfader area for center line
     auto area = getLocalBounds().reduced(5);
 
-    // Skip master meter area at bottom
-    area.removeFromBottom(60);
-    area.removeFromBottom(5);  // Gap
+    // Skip meter row at top
+    area.removeFromTop(100);  // Meter row height
+    area.removeFromTop(5);    // Gap
 
-    // Get crossfader area (bottom 30px of remaining)
-    auto crossfaderArea = area.removeFromBottom(30);
+    // Skip mute buttons row
+    area.removeFromTop(30);
+    area.removeFromTop(5);  // Gap
+
+    // Get crossfader area
+    auto crossfaderArea = area.removeFromTop(30);
 
     // Center line visual indicator
     g.setColour(juce::Colour(0xff5a5a5a));
     int centerX = crossfaderArea.getCentreX();
     g.drawVerticalLine(centerX, static_cast<float>(crossfaderArea.getY() + 2),
                        static_cast<float>(crossfaderArea.getBottom() - 2));
-
-    // Draw "MASTER" label above meter
-    auto fullArea = getLocalBounds().reduced(5);
-    auto masterLabelArea = fullArea.removeFromBottom(60);
-    g.setColour(juce::Colour(0xff6a6a6a));
-    g.setFont(juce::FontOptions(11.0f, juce::Font::bold));
-    g.drawText("MASTER", masterLabelArea.removeFromTop(14), juce::Justification::centred);
 }
 
 //==============================================================================
@@ -122,23 +121,49 @@ void MixerComponent::resized()
 {
     auto area = getLocalBounds().reduced(5);
 
-    // Master meter at bottom (spans full width, but with padding)
-    auto masterArea = area.removeFromBottom(45);  // Height for meter
-    masterMeter.setBounds(masterArea.reduced(15, 0));  // Horizontal padding
+    // New layout: horizontal meter row at top
+    // [A Meter] [A Vol] [Master Meter] [B Vol] [B Meter]
+    // Then mute buttons row
+    // Then crossfader
 
-    // Gap and space for "MASTER" label (drawn in paint)
-    area.removeFromBottom(15);
+    // Layout constants
+    constexpr int meterRowHeight = 100;
+    constexpr int meterWidth = 30;
+    constexpr int muteRowHeight = 30;
+    constexpr int crossfaderHeight = 30;
+    constexpr int gap = 5;
 
-    // Crossfader
-    int crossfaderHeight = 30;
-    auto crossfaderArea = area.removeFromBottom(crossfaderHeight);
-    crossfaderSlider.setBounds(crossfaderArea);
+    // Top row: meters and volume faders horizontally
+    auto meterRow = area.removeFromTop(meterRowHeight);
 
-    // Small gap
-    area.removeFromBottom(5);
+    // Calculate widths: 5 elements with equal spacing
+    // [A Meter] [A Vol] [Master] [B Vol] [B Meter]
+    int totalWidth = meterRow.getWidth();
+    int volFaderWidth = (totalWidth - 3 * meterWidth - 4 * gap) / 2;
+
+    // Deck A meter (left edge)
+    deckAMeter.setBounds(meterRow.removeFromLeft(meterWidth));
+    meterRow.removeFromLeft(gap);
+
+    // Volume A
+    volumeFaderA.setBounds(meterRow.removeFromLeft(volFaderWidth));
+    meterRow.removeFromLeft(gap);
+
+    // Master meter (center)
+    masterMeter.setBounds(meterRow.removeFromLeft(meterWidth));
+    meterRow.removeFromLeft(gap);
+
+    // Volume B
+    volumeFaderB.setBounds(meterRow.removeFromLeft(volFaderWidth));
+    meterRow.removeFromLeft(gap);
+
+    // Deck B meter (right edge)
+    deckBMeter.setBounds(meterRow);  // Take remaining
+
+    area.removeFromTop(gap);
 
     // Mute buttons row
-    auto muteButtonArea = area.removeFromBottom(30);
+    auto muteButtonArea = area.removeFromTop(muteRowHeight);
     int halfWidth = muteButtonArea.getWidth() / 2;
 
     auto muteAArea = muteButtonArea.removeFromLeft(halfWidth).reduced(10, 0);
@@ -146,13 +171,11 @@ void MixerComponent::resized()
     muteButtonA.setBounds(muteAArea);
     muteButtonB.setBounds(muteBArea);
 
-    // Small gap
-    area.removeFromBottom(5);
+    area.removeFromTop(gap);
 
-    // Volume faders take remaining space (side by side)
-    int faderWidth = area.getWidth() / 2;
-    volumeFaderA.setBounds(area.removeFromLeft(faderWidth));
-    volumeFaderB.setBounds(area);
+    // Crossfader at bottom of remaining area
+    auto crossfaderArea = area.removeFromTop(crossfaderHeight);
+    crossfaderSlider.setBounds(crossfaderArea);
 }
 
 //==============================================================================
@@ -167,19 +190,31 @@ void MixerComponent::sliderValueChanged(juce::Slider* slider)
 //==============================================================================
 void MixerComponent::timerCallback()
 {
-    // Get master levels from AudioEngine
+    // Get all levels from AudioEngine
     auto& levels = audioEngine->getMeterLevels();
 
-    // Consume peaks and get RMS values for master output
-    float peakL = levels.master[0].consumePeak();
-    float rmsL = levels.master[0].getRms();
-    float peakR = levels.master[1].consumePeak();
-    float rmsR = levels.master[1].getRms();
+    // Deck A meter
+    float deckAPeakL = levels.deckA[0].consumePeak();
+    float deckARmsL = levels.deckA[0].getRms();
+    float deckAPeakR = levels.deckA[1].consumePeak();
+    float deckARmsR = levels.deckA[1].getRms();
+    deckAMeter.setLevels(deckAPeakL, deckARmsL, deckAPeakR, deckARmsR);
 
-    // Update master meter
-    masterMeter.setLevels(peakL, rmsL, peakR, rmsR);
+    // Master meter
+    float masterPeakL = levels.master[0].consumePeak();
+    float masterRmsL = levels.master[0].getRms();
+    float masterPeakR = levels.master[1].consumePeak();
+    float masterRmsR = levels.master[1].getRms();
+    masterMeter.setLevels(masterPeakL, masterRmsL, masterPeakR, masterRmsR);
 
-    // Check and consume clip flag
+    // Deck B meter
+    float deckBPeakL = levels.deckB[0].consumePeak();
+    float deckBRmsL = levels.deckB[0].getRms();
+    float deckBPeakR = levels.deckB[1].consumePeak();
+    float deckBRmsR = levels.deckB[1].getRms();
+    deckBMeter.setLevels(deckBPeakL, deckBRmsL, deckBPeakR, deckBRmsR);
+
+    // Check and consume clip flag for master
     bool clipped = levels.masterClipped.exchange(false, std::memory_order_relaxed);
     if (clipped)
     {
