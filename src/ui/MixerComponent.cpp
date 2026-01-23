@@ -50,36 +50,6 @@ MixerComponent::MixerComponent(MixerParameters* params, AudioEngine* engine)
     addAndMakeVisible(crossfaderSlider);
 
     //--------------------------------------------------------------------------
-    // Configure mute button A
-    muteButtonA.setClickingTogglesState(true);
-    muteButtonA.onClick = [this]()
-    {
-        bool isMuted = muteButtonA.getToggleState();
-        if (this->mixParams != nullptr)
-        {
-            this->mixParams->setMuteA(isMuted);
-        }
-        updateMuteButtonState(muteButtonA, isMuted);
-    };
-    updateMuteButtonState(muteButtonA, false);
-    addAndMakeVisible(muteButtonA);
-
-    //--------------------------------------------------------------------------
-    // Configure mute button B
-    muteButtonB.setClickingTogglesState(true);
-    muteButtonB.onClick = [this]()
-    {
-        bool isMuted = muteButtonB.getToggleState();
-        if (this->mixParams != nullptr)
-        {
-            this->mixParams->setMuteB(isMuted);
-        }
-        updateMuteButtonState(muteButtonB, isMuted);
-    };
-    updateMuteButtonState(muteButtonB, false);
-    addAndMakeVisible(muteButtonB);
-
-    //--------------------------------------------------------------------------
     // Phase 3: Add level meters (all three: deck A, master, deck B)
     addAndMakeVisible(deckAMeter);
     addAndMakeVisible(masterMeter);
@@ -95,21 +65,11 @@ void MixerComponent::paint(juce::Graphics& g)
     // Dark background matching overall UI theme
     g.fillAll(juce::Colour(0xff2a2a2a));
 
-    // Calculate layout to find crossfader area for center line
+    // Draw center line indicator on crossfader at bottom
     auto area = getLocalBounds().reduced(5);
+    constexpr int crossfaderHeight = 30;
+    auto crossfaderArea = area.removeFromBottom(crossfaderHeight);
 
-    // Skip meter row at top
-    area.removeFromTop(100);  // Meter row height
-    area.removeFromTop(5);    // Gap
-
-    // Skip mute buttons row
-    area.removeFromTop(30);
-    area.removeFromTop(5);  // Gap
-
-    // Get crossfader area
-    auto crossfaderArea = area.removeFromTop(30);
-
-    // Center line visual indicator
     g.setColour(juce::Colour(0xff5a5a5a));
     int centerX = crossfaderArea.getCentreX();
     g.drawVerticalLine(centerX, static_cast<float>(crossfaderArea.getY() + 2),
@@ -121,61 +81,53 @@ void MixerComponent::resized()
 {
     auto area = getLocalBounds().reduced(5);
 
-    // New layout: horizontal meter row at top
-    // [A Meter] [A Vol] [Master Meter] [B Vol] [B Meter]
-    // Then mute buttons row
-    // Then crossfader
+    // Layout: meters and volume faders fill from top down
+    // Crossfader anchored at bottom
+    //
+    // +---------------------------------------+
+    // | [A Meter] [Vol A] [Master] [Vol B] [B Meter] |  <- scales from top
+    // |            (vertical space)                  |
+    // +---------------------------------------+
+    // |           [    Crossfader     ]              |  <- anchored at bottom
+    // +---------------------------------------+
 
     // Layout constants
-    constexpr int meterRowHeight = 100;
     constexpr int meterWidth = 30;
-    constexpr int muteRowHeight = 30;
     constexpr int crossfaderHeight = 30;
     constexpr int gap = 5;
 
-    // Top row: meters and volume faders horizontally
-    auto meterRow = area.removeFromTop(meterRowHeight);
+    // Crossfader anchored at bottom
+    auto crossfaderArea = area.removeFromBottom(crossfaderHeight);
+    crossfaderSlider.setBounds(crossfaderArea);
+
+    area.removeFromBottom(gap);
+
+    // Remaining area is for meters and volume faders (scales from top)
+    auto metersArea = area;
 
     // Calculate widths: 5 elements with equal spacing
     // [A Meter] [A Vol] [Master] [B Vol] [B Meter]
-    int totalWidth = meterRow.getWidth();
+    int totalWidth = metersArea.getWidth();
     int volFaderWidth = (totalWidth - 3 * meterWidth - 4 * gap) / 2;
 
     // Deck A meter (left edge)
-    deckAMeter.setBounds(meterRow.removeFromLeft(meterWidth));
-    meterRow.removeFromLeft(gap);
+    deckAMeter.setBounds(metersArea.removeFromLeft(meterWidth));
+    metersArea.removeFromLeft(gap);
 
     // Volume A
-    volumeFaderA.setBounds(meterRow.removeFromLeft(volFaderWidth));
-    meterRow.removeFromLeft(gap);
+    volumeFaderA.setBounds(metersArea.removeFromLeft(volFaderWidth));
+    metersArea.removeFromLeft(gap);
 
     // Master meter (center)
-    masterMeter.setBounds(meterRow.removeFromLeft(meterWidth));
-    meterRow.removeFromLeft(gap);
+    masterMeter.setBounds(metersArea.removeFromLeft(meterWidth));
+    metersArea.removeFromLeft(gap);
 
     // Volume B
-    volumeFaderB.setBounds(meterRow.removeFromLeft(volFaderWidth));
-    meterRow.removeFromLeft(gap);
+    volumeFaderB.setBounds(metersArea.removeFromLeft(volFaderWidth));
+    metersArea.removeFromLeft(gap);
 
     // Deck B meter (right edge)
-    deckBMeter.setBounds(meterRow);  // Take remaining
-
-    area.removeFromTop(gap);
-
-    // Mute buttons row
-    auto muteButtonArea = area.removeFromTop(muteRowHeight);
-    int halfWidth = muteButtonArea.getWidth() / 2;
-
-    auto muteAArea = muteButtonArea.removeFromLeft(halfWidth).reduced(10, 0);
-    auto muteBArea = muteButtonArea.reduced(10, 0);
-    muteButtonA.setBounds(muteAArea);
-    muteButtonB.setBounds(muteBArea);
-
-    area.removeFromTop(gap);
-
-    // Crossfader at bottom of remaining area
-    auto crossfaderArea = area.removeFromTop(crossfaderHeight);
-    crossfaderSlider.setBounds(crossfaderArea);
+    deckBMeter.setBounds(metersArea);  // Take remaining
 }
 
 //==============================================================================
@@ -222,19 +174,3 @@ void MixerComponent::timerCallback()
     }
 }
 
-//==============================================================================
-void MixerComponent::updateMuteButtonState(juce::TextButton& button, bool isMuted)
-{
-    if (isMuted)
-    {
-        // Muted state: red tint
-        button.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff8a4a4a));
-        button.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
-    }
-    else
-    {
-        // Normal state: dark gray
-        button.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff3a3a3a));
-        button.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
-    }
-}

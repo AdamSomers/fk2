@@ -188,16 +188,17 @@ void DeckComponent::resized()
 
     area.removeFromTop(gap);
 
-    // Overview waveform: full width, fixed height
-    auto overviewArea = area.removeFromTop(overviewHeight);
+    // Waveform area: pitch slider spans BOTH waveforms (overview + scrolling)
+    // Layout: [Overview + Scrolling Waveforms] [Pitch Slider]
+    int waveformTotalHeight = overviewHeight + gap + scrollingHeight;
+    auto waveformRow = area.removeFromTop(waveformTotalHeight);
 
-    area.removeFromTop(gap);
+    // Pitch slider on the right, spanning full waveform height
+    auto pitchArea = waveformRow.removeFromRight(pitchWidth);
+    waveformRow.removeFromRight(gap);
 
-    // Scrolling waveform row: waveform on left, pitch slider on right
-    auto scrollingRow = area.removeFromTop(scrollingHeight);
-    auto pitchArea = scrollingRow.removeFromRight(pitchWidth);
-    scrollingRow.removeFromRight(gap);
-    auto scrollingArea = scrollingRow;
+    // Waveform view takes the remaining space
+    auto waveformArea = waveformRow;
 
     area.removeFromTop(gap);
 
@@ -214,24 +215,13 @@ void DeckComponent::resized()
     transportRow.removeFromRight(gap);
     transportControls.setBounds(transportRow);
 
-    // Position pitch fader (absolute position since it's outside waveform view)
+    // Position pitch fader spanning both waveforms
     pitchFader.setBounds(pitchArea);
 
-    // WaveformView: position to cover both overview and scrolling areas
-    // But we need to leave room for pitch slider in the scrolling row
+    // WaveformView covers overview and scrolling areas
     if (waveformView != nullptr)
     {
-        // WaveformView expects overview at top, scrolling below
-        // We need the scrolling part to stop before the pitch slider
-        // Total height = overview + gap + scrolling
-        int waveformTotalHeight = overviewHeight + gap + scrollingHeight;
-
-        // Width needs to account for pitch slider space in scrolling row
-        // Overview spans full width, but scrolling is narrower
-        // We'll set WaveformView to full width and adjust internally
-        waveformView->setBounds(overviewArea.getX(), overviewArea.getY(),
-                                scrollingArea.getWidth(),  // Narrow to leave room for pitch
-                                waveformTotalHeight);
+        waveformView->setBounds(waveformArea);
     }
 }
 

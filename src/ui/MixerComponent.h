@@ -13,15 +13,15 @@ class AudioEngine;
 /**
  * MixerComponent - Center mixer section with crossfader, volume faders, and level meters
  *
- * Contains two vertical volume faders (one per deck), mute buttons, a
- * horizontal crossfader, and level meters for both decks and master.
+ * Contains two vertical volume faders (one per deck), a horizontal crossfader,
+ * and level meters for both decks and master.
  * All controls wire directly to MixerParameters for lock-free audio thread communication.
  *
  * Layout:
  *   +---------------------------------------+
- *   | [A Meter] [Vol A] [Master] [Vol B] [B Meter] |
- *   |          [Mute A]        [Mute B]           |
- *   |           [    Crossfader     ]             |
+ *   | [A Meter] [Vol A] [Master] [Vol B] [B Meter] |  <- scales from top
+ *   |            (vertical space)                  |
+ *   |           [    Crossfader     ]              |  <- anchored at bottom
  *   +---------------------------------------+
  */
 class MixerComponent : public juce::Component,
@@ -47,8 +47,6 @@ public:
     void timerCallback() override;
 
 private:
-    //==============================================================================
-    void updateMuteButtonState(juce::TextButton& button, bool isMuted);
 
     //==============================================================================
     MixerParameters* mixParams;  // Not owned
@@ -57,8 +55,6 @@ private:
     VolumeFader volumeFaderA;
     VolumeFader volumeFaderB;
     juce::Slider crossfaderSlider;
-    juce::TextButton muteButtonA { "A" };
-    juce::TextButton muteButtonB { "B" };
 
     // Phase 3: Level meters (deck A, master, deck B in horizontal layout)
     LevelMeter deckAMeter;
