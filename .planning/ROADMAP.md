@@ -65,11 +65,13 @@ Plans:
   3. User sees elapsed and remaining time per deck
   4. User sees level meters per deck with peak hold
   5. User sees master level meter with clip indicator
-**Plans**: TBD
+**Plans**: 4 plans in 3 waves
 
 Plans:
-- [ ] 03-01: TBD
-- [ ] 03-02: TBD
+- [ ] 03-01-PLAN.md — Lock-free MeterLevels struct and AudioEngine level calculation integration
+- [ ] 03-02-PLAN.md — Waveform components (WaveformView, OverviewWaveform, ScrollingWaveform) with AudioThumbnail
+- [ ] 03-03-PLAN.md — Visual feedback components (LevelMeter with peak hold, TimeDisplay, BPMDisplay)
+- [ ] 03-04-PLAN.md — DeckComponent and MainComponent integration with human verification
 
 ### Phase 4: Beat Detection + Grids
 **Goal**: Tracks are automatically analyzed for BPM on load, with user-editable beat grids
@@ -143,7 +145,7 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 |-------|----------------|--------|-----------|
 | 1. Audio Foundation | 3/3 | Complete | 2026-01-22 |
 | 2. Dual Decks + Mixing | 3/3 | Complete | 2026-01-22 |
-| 3. Waveform Visualization | 0/TBD | Not started | - |
+| 3. Waveform Visualization | 0/4 | In progress | - |
 | 4. Beat Detection + Grids | 0/TBD | Not started | - |
 | 5. Sync Engine | 0/TBD | Not started | - |
 | 6. Session Management | 0/TBD | Not started | - |
@@ -151,4 +153,4 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 
 ---
 *Roadmap created: 2026-01-22*
-*Last updated: 2026-01-22 after Phase 2 execution complete*
+*Last updated: 2026-01-22 after Phase 3 planning complete*
