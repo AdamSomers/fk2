@@ -15,7 +15,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 1: Audio Foundation** - Lock-free single-deck playback with pitch control
 - [x] **Phase 2: Dual Decks + Mixing** - Two-deck mixing with crossfader and volume
 - [x] **Phase 3: Waveform Visualization** - Waveform display with playhead and meters
-- [ ] **Phase 4: Beat Detection + Grids** - BPM detection and editable beat grids
+- [x] **Phase 4: Beat Detection + Grids** - BPM detection and editable beat grids
 - [ ] **Phase 5: Sync Engine** - Phase-locked tempo sync between decks
 - [ ] **Phase 6: Session Management** - Cue points, sidecar files, session save/load
 - [ ] **Phase 7: MIDI + Stability** - MIDI learn and comprehensive error handling
@@ -85,10 +85,10 @@ Plans:
 **Plans**: 4 plans in 4 waves
 
 Plans:
-- [ ] 04-01-PLAN.md — MiniBPM integration, BpmDetector, TrackMetadata, BeatGrid data model
-- [ ] 04-02-PLAN.md — BPM detection integration in DeckComponent, beat grid rendering in ScrollingWaveform
-- [ ] 04-03-PLAN.md — BPMDisplay editing, beat marker drag interaction, context menu, reset button
-- [ ] 04-04-PLAN.md — Human verification checkpoint
+- [x] 04-01-PLAN.md — MiniBPM integration, BpmDetector, TrackMetadata, BeatGrid data model
+- [x] 04-02-PLAN.md — BPM detection integration in DeckComponent, beat grid rendering in ScrollingWaveform
+- [x] 04-03-PLAN.md — BPMDisplay editing, beat marker drag interaction, context menu, reset button
+- [x] 04-04-PLAN.md — Human verification checkpoint
 
 ### Phase 5: Sync Engine
 **Goal**: User can sync decks with phase-locked tempo matching aligned to downbeats
@@ -148,11 +148,11 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 1. Audio Foundation | 3/3 | Complete | 2026-01-22 |
 | 2. Dual Decks + Mixing | 3/3 | Complete | 2026-01-22 |
 | 3. Waveform Visualization | 4/4 | Complete | 2026-01-23 |
-| 4. Beat Detection + Grids | 0/4 | Not started | - |
+| 4. Beat Detection + Grids | 4/4 | Complete | 2026-01-23 |
 | 5. Sync Engine | 0/TBD | Not started | - |
 | 6. Session Management | 0/TBD | Not started | - |
 | 7. MIDI + Stability | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-01-22*
-*Last updated: 2026-01-23 after Phase 4 planning complete*
+*Last updated: 2026-01-23 after Phase 4 execution complete*

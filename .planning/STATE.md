@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-01-22)
 
 **Core value:** The app must never fail during a live performance
-**Current focus:** Phase 4 - Beat Detection + Grids
+**Current focus:** Phase 5 - Sync Engine (next)
 
 ## Current Position
 
-Phase: 4 of 7 (Beat Detection + Grids)
-Plan: 3 of 4 in current phase
-Status: In progress
-Last activity: 2026-01-23 - Completed 04-03-PLAN.md
+Phase: 4 of 7 (Beat Detection + Grids) - COMPLETE
+Plan: 4 of 4 in current phase
+Status: Complete
+Last activity: 2026-01-23 - Phase 4 verified and complete
 
-Progress: [█████████████░░] ~65%
+Progress: [███████████████] ~75%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 13
-- Average duration: 5.4 min
-- Total execution time: 76 min
+- Total plans completed: 14
+- Average duration: 5.5 min
+- Total execution time: ~90 min (incl. UAT iterations)
 
 **By Phase:**
 
@@ -30,11 +30,11 @@ Progress: [█████████████░░] ~65%
 | 01-audio-foundation | 3 | 27min | 9min |
 | 02-dual-decks-mixing | 3 | 13min | 4.3min |
 | 03-waveform-visualization | 4 | 23min | 5.8min |
-| 04-beat-detection-grids | 3 | 13min | 4.3min |
+| 04-beat-detection-grids | 4 | ~27min | ~7min |
 
 **Recent Trend:**
-- Last 5 plans: 2min, 15min, 3min, 6min, 4min
-- Note: 04-03 fast - straightforward UI editing callbacks
+- Last 5 plans: 3min, 6min, 4min, 3min, extended UAT
+- Note: 04-04 involved multiple UAT iteration cycles with extensive fixes
 
 *Updated after each plan completion*
 
@@ -89,6 +89,11 @@ Recent decisions affecting current work:
 - 5px hit zone for beat marker selection
 - Clear low confidence when user manually edits
 - All grid edits auto-save immediately to sidecar
+- BPM display shows 2 decimal places
+- Modifier keys: no mod=seek, Cmd=grid move, Shift+Cmd=BPM adjust
+- Playhead always centered (CDJ-style, no clamping at track edges)
+- Ballistics damping factor: 0.92 for momentum scrolling
+- BPM snaps to nearest whole or 0.5 (musical values)
 
 ### Pending Todos
 
@@ -96,10 +101,10 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-None - Phase 4 in progress.
+None - Phase 4 complete, ready for Phase 5.
 
 ## Session Continuity
 
-Last session: 2026-01-23T05:57:00Z
-Stopped at: Completed 04-03-PLAN.md
+Last session: 2026-01-23
+Stopped at: Phase 4 complete and verified
 Resume file: None
