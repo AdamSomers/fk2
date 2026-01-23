@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "../audio/BeatGrid.h"
 
 //==============================================================================
 /**
@@ -36,6 +37,9 @@ public:
     double getVisibleStart() const;
     double getVisibleEnd() const;
 
+    // Phase 4: Set beat grid for rendering (not owned, set by DeckComponent)
+    void setBeatGrid(fk2::BeatGrid* grid);
+
     //==============================================================================
     // Component interface
     void paint(juce::Graphics& g) override;
@@ -44,6 +48,9 @@ public:
 
 private:
     //==============================================================================
+    void drawBeatGrid(juce::Graphics& g);
+
+    //==============================================================================
     juce::AudioThumbnail& thumbnail;
 
     double currentPosition = 0.0;    // Playhead position in seconds
@@ -51,6 +58,9 @@ private:
     double zoomLevel = 10.0;         // Seconds visible in view (adjustable 2-30)
 
     juce::Colour waveformColour { juce::Colour(0xff00bfff) };  // Default: cyan
+
+    // Phase 4: Beat grid for rendering (not owned)
+    fk2::BeatGrid* beatGrid = nullptr;
 
     // Zoom limits
     static constexpr double minZoom = 2.0;

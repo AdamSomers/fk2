@@ -31,6 +31,12 @@ void ScrollingWaveform::setWaveformColour(juce::Colour c)
     repaint();
 }
 
+void ScrollingWaveform::setBeatGrid(fk2::BeatGrid* grid)
+{
+    beatGrid = grid;
+    repaint();
+}
+
 double ScrollingWaveform::getVisibleStart() const
 {
     double halfVisible = zoomLevel / 2.0;
@@ -57,6 +63,51 @@ double ScrollingWaveform::getVisibleEnd() const
 }
 
 //==============================================================================
+void ScrollingWaveform::drawBeatGrid(juce::Graphics& g)
+{
+    if (beatGrid == nullptr || beatGrid->getBpm() <= 0.0)
+        return;
+
+    auto bounds = getLocalBounds();
+    double visibleStart = getVisibleStart();
+    double visibleEnd = getVisibleEnd();
+    double visibleDuration = visibleEnd - visibleStart;
+
+    if (visibleDuration <= 0.0)
+        return;
+
+    // Get all beat times in visible range
+    auto beatTimes = beatGrid->getBeatsInRange(visibleStart, visibleEnd);
+
+    for (double beatTime : beatTimes)
+    {
+        // Calculate x position
+        double xRatio = (beatTime - visibleStart) / visibleDuration;
+        int x = static_cast<int>(xRatio * bounds.getWidth());
+
+        // Get beat index and check if downbeat
+        int beatIndex = beatGrid->getBeatIndexAtTime(beatTime);
+        bool isDownbeat = beatGrid->isDownbeat(beatIndex);
+
+        // Draw vertical line: downbeat thicker/brighter, regular beat thinner/subtle
+        if (isDownbeat)
+        {
+            // Downbeat: 3px thick, bright white with high alpha
+            g.setColour(juce::Colours::white.withAlpha(0.9f));
+            g.fillRect(x - 1, bounds.getY(), 3, bounds.getHeight());
+        }
+        else
+        {
+            // Regular beat: 1px thick, subtle white with lower alpha
+            g.setColour(juce::Colours::white.withAlpha(0.5f));
+            g.drawVerticalLine(x,
+                               static_cast<float>(bounds.getY()),
+                               static_cast<float>(bounds.getBottom()));
+        }
+    }
+}
+
+//==============================================================================
 void ScrollingWaveform::paint(juce::Graphics& g)
 {
     auto bounds = getLocalBounds();
@@ -76,6 +127,9 @@ void ScrollingWaveform::paint(juce::Graphics& g)
         thumbnail.drawChannel(g, bounds,
                               visibleStart, visibleEnd,
                               0, 1.0f);
+
+        // Draw beat grid AFTER waveform but BEFORE playhead
+        drawBeatGrid(g);
 
         // Draw fixed center playhead (white vertical line)
         // Calculate playhead X position based on where currentPosition falls in visible range
