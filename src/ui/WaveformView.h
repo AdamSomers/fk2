@@ -3,6 +3,7 @@
 #include <JuceHeader.h>
 #include "OverviewWaveform.h"
 #include "ScrollingWaveform.h"
+#include "../audio/BeatGrid.h"
 #include <functional>
 
 //==============================================================================
@@ -42,6 +43,9 @@ public:
 
     // Set deck color for both views
     void setWaveformColour(juce::Colour c);
+
+    // Phase 4: Set beat grid for scrolling waveform rendering
+    void setBeatGrid(fk2::BeatGrid* grid);
 
     //==============================================================================
     // Component interface

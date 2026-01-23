@@ -99,6 +99,11 @@ void WaveformView::setWaveformColour(juce::Colour c)
     scrollingWaveform.setWaveformColour(c);
 }
 
+void WaveformView::setBeatGrid(fk2::BeatGrid* grid)
+{
+    scrollingWaveform.setBeatGrid(grid);
+}
+
 //==============================================================================
 void WaveformView::paint(juce::Graphics& g)
 {
