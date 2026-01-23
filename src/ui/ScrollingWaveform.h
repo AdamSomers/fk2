@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include "../audio/BeatGrid.h"
+#include <functional>
 
 //==============================================================================
 /**
@@ -10,6 +11,10 @@
  * Displays a zoomed waveform that scrolls past a fixed center playhead:
  * - Fixed center playhead (white vertical line)
  * - Mouse wheel zoom (2-30 seconds range)
+ *
+ * Beat grid editing:
+ * - Drag beat markers to shift grid offset
+ * - Right-click beat marker to set as downbeat (beat 1)
  *
  * Note: Click-to-seek and hover tooltip are on OverviewWaveform instead,
  * since the overview shows the full track and is the appropriate place for seeking.
@@ -37,18 +42,26 @@ public:
     double getVisibleStart() const;
     double getVisibleEnd() const;
 
-    // Phase 4: Set beat grid for rendering (not owned, set by DeckComponent)
+    // Phase 4: Set beat grid for rendering and editing (not owned, set by DeckComponent)
     void setBeatGrid(fk2::BeatGrid* grid);
+
+    // Callback when grid is modified (for auto-save)
+    std::function<void()> onGridChanged;
 
     //==============================================================================
     // Component interface
     void paint(juce::Graphics& g) override;
     void mouseWheelMove(const juce::MouseEvent& event,
                         const juce::MouseWheelDetails& wheel) override;
+    void mouseDown(const juce::MouseEvent& event) override;
+    void mouseDrag(const juce::MouseEvent& event) override;
+    void mouseUp(const juce::MouseEvent& event) override;
 
 private:
     //==============================================================================
     void drawBeatGrid(juce::Graphics& g);
+    int findBeatAtPosition(int x) const;
+    void showBeatContextMenu(const juce::MouseEvent& event);
 
     //==============================================================================
     juce::AudioThumbnail& thumbnail;
@@ -59,12 +72,21 @@ private:
 
     juce::Colour waveformColour { juce::Colour(0xff00bfff) };  // Default: cyan
 
-    // Phase 4: Beat grid for rendering (not owned)
+    // Phase 4: Beat grid for rendering and editing (not owned)
     fk2::BeatGrid* beatGrid = nullptr;
+
+    // Drag state for beat marker shifting
+    bool isDragging = false;
+    int draggedBeatIndex = -1;
+    int dragStartX = 0;
+    double dragStartTime = 0.0;  // firstBeatTime at drag start
 
     // Zoom limits
     static constexpr double minZoom = 2.0;
     static constexpr double maxZoom = 30.0;
+
+    // Hit zone for beat markers (pixels)
+    static constexpr int kBeatHitZone = 5;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ScrollingWaveform)

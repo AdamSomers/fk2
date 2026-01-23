@@ -63,6 +63,128 @@ double ScrollingWaveform::getVisibleEnd() const
 }
 
 //==============================================================================
+int ScrollingWaveform::findBeatAtPosition(int x) const
+{
+    if (beatGrid == nullptr || beatGrid->getBpm() <= 0.0)
+        return -1;
+
+    auto bounds = getLocalBounds();
+    double visibleStart = getVisibleStart();
+    double visibleEnd = getVisibleEnd();
+    double visibleDuration = visibleEnd - visibleStart;
+
+    if (visibleDuration <= 0.0 || bounds.getWidth() <= 0)
+        return -1;
+
+    // Get all beat times in visible range
+    auto beatTimes = beatGrid->getBeatsInRange(visibleStart, visibleEnd);
+
+    for (double beatTime : beatTimes)
+    {
+        // Calculate x position of this beat
+        double xRatio = (beatTime - visibleStart) / visibleDuration;
+        int beatX = static_cast<int>(xRatio * bounds.getWidth());
+
+        // Check if click is within hit zone
+        if (std::abs(x - beatX) <= kBeatHitZone)
+        {
+            return beatGrid->getBeatIndexAtTime(beatTime);
+        }
+    }
+
+    return -1;
+}
+
+//==============================================================================
+void ScrollingWaveform::showBeatContextMenu(const juce::MouseEvent& event)
+{
+    int beatIndex = findBeatAtPosition(event.x);
+    if (beatIndex < 0 || beatGrid == nullptr)
+        return;
+
+    juce::PopupMenu menu;
+    menu.addItem(1, "Set as beat 1");
+
+    menu.showMenuAsync(juce::PopupMenu::Options(),
+        [this, beatIndex](int result)
+        {
+            if (result == 1 && beatGrid != nullptr)
+            {
+                // Calculate new downbeat position based on which beat in the bar this is
+                // beatIndex % 4 gives position within bar (0-3)
+                // We want this beat to become beat 0 (downbeat)
+                int currentPosInBar = beatIndex % 4;
+                int newDownbeat = (4 - currentPosInBar) % 4;
+
+                beatGrid->setDownbeatPosition(newDownbeat);
+                repaint();
+
+                if (onGridChanged)
+                    onGridChanged();
+            }
+        });
+}
+
+//==============================================================================
+void ScrollingWaveform::mouseDown(const juce::MouseEvent& event)
+{
+    if (beatGrid == nullptr)
+        return;
+
+    // Right-click: show context menu
+    if (event.mods.isPopupMenu())
+    {
+        showBeatContextMenu(event);
+        return;
+    }
+
+    // Left-click: check if clicking on a beat marker to start drag
+    int beatIndex = findBeatAtPosition(event.x);
+    if (beatIndex >= 0)
+    {
+        isDragging = true;
+        draggedBeatIndex = beatIndex;
+        dragStartX = event.x;
+        dragStartTime = beatGrid->getFirstBeatTime();
+    }
+}
+
+void ScrollingWaveform::mouseDrag(const juce::MouseEvent& event)
+{
+    if (!isDragging || beatGrid == nullptr)
+        return;
+
+    auto bounds = getLocalBounds();
+    double visibleDuration = getVisibleEnd() - getVisibleStart();
+
+    if (bounds.getWidth() <= 0 || visibleDuration <= 0.0)
+        return;
+
+    // Calculate time delta from pixel delta
+    int deltaX = event.x - dragStartX;
+    double deltaTime = (static_cast<double>(deltaX) / bounds.getWidth()) * visibleDuration;
+
+    // Shift grid offset
+    double newFirstBeatTime = dragStartTime + deltaTime;
+    beatGrid->setFirstBeatTime(newFirstBeatTime);
+
+    repaint();
+}
+
+void ScrollingWaveform::mouseUp(const juce::MouseEvent& /*event*/)
+{
+    if (isDragging)
+    {
+        isDragging = false;
+        draggedBeatIndex = -1;
+
+        // Notify that grid changed (for auto-save)
+        if (onGridChanged)
+            onGridChanged();
+    }
+}
+
+//==============================================================================
 void ScrollingWaveform::drawBeatGrid(juce::Graphics& g)
 {
     if (beatGrid == nullptr || beatGrid->getBpm() <= 0.0)
