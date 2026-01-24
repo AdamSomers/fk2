@@ -75,6 +75,8 @@ target_sources(Fk2
         # Phase 5: Sync engine
         src/audio/SyncManager.h
         src/audio/SyncManager.cpp
+        src/ui/SyncButton.h
+        src/ui/SyncButton.cpp
 )
 
 # Compile definitions

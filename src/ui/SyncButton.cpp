@@ -79,10 +79,9 @@ void SyncButton::resized()
 {
     auto area = getLocalBounds();
 
-    // Layout: SYNC button takes 60% width, M button takes 35%, 5% gap
+    // Layout: SYNC button takes 60% width, 5% gap, M button takes remainder
     int syncWidth = static_cast<int>(area.getWidth() * 0.60f);
     int gapWidth = static_cast<int>(area.getWidth() * 0.05f);
-    int masterWidth = area.getWidth() - syncWidth - gapWidth;
 
     syncToggle.setBounds(area.removeFromLeft(syncWidth));
     area.removeFromLeft(gapWidth);
