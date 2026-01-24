@@ -143,6 +143,17 @@ double DeckAudioSource::getPlaybackRate() const
 }
 
 //==============================================================================
+void DeckAudioSource::setSyncedPlaybackRate(double rate)
+{
+    syncedPlaybackRate.store(rate, std::memory_order_relaxed);
+}
+
+double DeckAudioSource::getSyncedPlaybackRate() const
+{
+    return syncedPlaybackRate.load(std::memory_order_relaxed);
+}
+
+//==============================================================================
 void DeckAudioSource::prepareToPlay(int samplesPerBlockExpected, double sampleRate)
 {
     // Store for later use when loading files
@@ -183,12 +194,18 @@ void DeckAudioSource::getNextAudioBlock(const juce::AudioSourceChannelInfo& buff
         return;
     }
 
-    // Read current playback rate (lock-free atomic read)
-    double rate = playbackRate.load(std::memory_order_relaxed);
+    // Read current playback rates (lock-free atomic reads)
+    double manualRate = playbackRate.load(std::memory_order_relaxed);
+    double syncRate = syncedPlaybackRate.load(std::memory_order_relaxed);
+
+    // Calculate effective rate: sync overrides manual when active
+    // When syncRate != 1.0, sync is enabled and controls tempo
+    // When syncRate == 1.0, manual pitch fader controls tempo
+    double effectiveRate = (syncRate != 1.0) ? syncRate : manualRate;
 
     // Apply playback rate to resampling source
     // This affects pitch and speed together (no time stretching)
-    resampler->setResamplingRatio(rate);
+    resampler->setResamplingRatio(effectiveRate);
 
     // Get audio from the resampling source (which wraps transport source)
     resampler->getNextAudioBlock(bufferToFill);

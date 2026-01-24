@@ -44,6 +44,12 @@ public:
     double getPlaybackRate() const;
 
     //==============================================================================
+    // Sync-controlled playback rate - set by SyncManager when sync is enabled
+    // When syncedPlaybackRate != 1.0, it overrides manual playback rate
+    void setSyncedPlaybackRate(double rate);
+    double getSyncedPlaybackRate() const;
+
+    //==============================================================================
     // File info
     double getFileSampleRate() const { return fileSampleRate; }
     juce::int64 getFileLengthInSamples() const { return fileLengthInSamples; }
@@ -66,8 +72,12 @@ private:
     std::unique_ptr<juce::AudioFormatReaderSource> readerSource;
     std::unique_ptr<juce::ResamplingAudioSource> resamplingSource;
 
-    // Lock-free playback rate
+    // Lock-free playback rate (manual pitch fader)
     std::atomic<double> playbackRate { 1.0 };
+
+    // Lock-free synced playback rate (set by SyncManager)
+    // When != 1.0, overrides manual playbackRate
+    std::atomic<double> syncedPlaybackRate { 1.0 };
 
     // File metadata
     double fileSampleRate = 44100.0;
