@@ -447,8 +447,12 @@ void DeckComponent::timerCallback()
                 // Check if master has reached or passed the target beat time
                 if (masterPos >= pendingLaunchMasterBeatTime)
                 {
-                    // Seek to pre-calculated slave beat position and play
-                    deckAudioSource->setPosition(pendingLaunchSlaveNextBeat);
+                    // Compensate for detection latency: start slave the same
+                    // amount past its beat as master is past its beat
+                    double masterOvershoot = masterPos - pendingLaunchMasterBeatTime;
+                    double slaveStartPos = pendingLaunchSlaveNextBeat + masterOvershoot;
+
+                    deckAudioSource->setPosition(slaveStartPos);
                     deckAudioSource->play();
                     pendingQuantizedLaunch = false;
                     pendingLaunchMasterBeatTime = 0.0;
