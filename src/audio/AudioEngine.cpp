@@ -167,8 +167,12 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         else if (masterSamplePos >= targetSample)
         {
             // Master already passed target - launch immediately with sample-accurate compensation
-            int64_t overshootSamples = static_cast<int64_t>((masterSamplePos - targetSample) / masterRate);
-            int64_t compensatedStartSample = slaveStartSample + overshootSamples;
+            // overshootSamples is in output sample rate units (masterSamplePos and targetSample are)
+            int64_t overshootOutputSamples = static_cast<int64_t>((masterSamplePos - targetSample) / masterRate);
+            // Convert overshoot to file sample rate: overshoot_file = overshoot_output * (fileSampleRate / outputSampleRate)
+            // slaveStartSample is already in file sample rate (from DeckComponent::handlePlay)
+            int64_t overshootFileSamples = static_cast<int64_t>(overshootOutputSamples * deckA.getFileSampleRate() / currentSampleRate);
+            int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
 
             // Render full buffer from compensated position
             deckA.setPosition(static_cast<double>(compensatedStartSample) / deckA.getFileSampleRate());
@@ -208,8 +212,12 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         else if (masterSamplePos >= targetSample)
         {
             // Master already passed target - launch immediately with sample-accurate compensation
-            int64_t overshootSamples = static_cast<int64_t>((masterSamplePos - targetSample) / masterRate);
-            int64_t compensatedStartSample = slaveStartSample + overshootSamples;
+            // overshootSamples is in output sample rate units (masterSamplePos and targetSample are)
+            int64_t overshootOutputSamples = static_cast<int64_t>((masterSamplePos - targetSample) / masterRate);
+            // Convert overshoot to file sample rate: overshoot_file = overshoot_output * (fileSampleRate / outputSampleRate)
+            // slaveStartSample is already in file sample rate (from DeckComponent::handlePlay)
+            int64_t overshootFileSamples = static_cast<int64_t>(overshootOutputSamples * deckB.getFileSampleRate() / currentSampleRate);
+            int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
 
             // Render full buffer from compensated position
             deckB.setPosition(static_cast<double>(compensatedStartSample) / deckB.getFileSampleRate());

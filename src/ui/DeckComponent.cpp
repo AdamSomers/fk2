@@ -642,10 +642,11 @@ void DeckComponent::handlePlay()
                     }
 
                     // Convert times to samples for sample-accurate launch
-                    // Use output sample rate (same rate audio callback uses for accumulation)
-                    double sampleRate = audioEngine->getSampleRate();
-                    int64_t triggerSample = static_cast<int64_t>(targetBeatTime * sampleRate);
-                    int64_t slaveStartSample = static_cast<int64_t>(slaveStartPos * sampleRate);
+                    // Master trigger: use output sample rate (matches masterAccumulatedSamples_)
+                    // Slave start: use file sample rate (getNextAudioBlockFrom divides by fileSampleRate)
+                    double outputSampleRate = audioEngine->getSampleRate();
+                    int64_t triggerSample = static_cast<int64_t>(targetBeatTime * outputSampleRate);
+                    int64_t slaveStartSample = static_cast<int64_t>(slaveStartPos * deckAudioSource->getFileSampleRate());
 
                     // Request sample-accurate quantized launch from audio engine
                     audioEngine->requestQuantizedLaunch(myIndex, triggerSample, slaveStartSample);
