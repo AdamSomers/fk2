@@ -54,6 +54,29 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         bufferB.setSize(2, numSamples, false, false, true);
     }
 
+    // Calculate and apply sync rates before getting audio
+    // Deck A sync rate calculation
+    if (syncManager.isSyncEnabled(fk2::DeckIndex::A)) {
+        const auto* gridA = syncManager.getBeatGrid(fk2::DeckIndex::A);
+        if (gridA != nullptr && gridA->getBpm() > 0.0) {
+            double syncRateA = syncManager.getSyncedPlaybackRate(fk2::DeckIndex::A, gridA->getBpm());
+            deckA.setSyncedPlaybackRate(syncRateA);
+        }
+    } else {
+        deckA.setSyncedPlaybackRate(1.0);
+    }
+
+    // Deck B sync rate calculation
+    if (syncManager.isSyncEnabled(fk2::DeckIndex::B)) {
+        const auto* gridB = syncManager.getBeatGrid(fk2::DeckIndex::B);
+        if (gridB != nullptr && gridB->getBpm() > 0.0) {
+            double syncRateB = syncManager.getSyncedPlaybackRate(fk2::DeckIndex::B, gridB->getBpm());
+            deckB.setSyncedPlaybackRate(syncRateB);
+        }
+    } else {
+        deckB.setSyncedPlaybackRate(1.0);
+    }
+
     // Get audio from both decks into pre-allocated buffers
     juce::AudioSourceChannelInfo infoA(&bufferA, 0, numSamples);
     juce::AudioSourceChannelInfo infoB(&bufferB, 0, numSamples);

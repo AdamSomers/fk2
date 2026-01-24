@@ -86,8 +86,13 @@ public:
      */
     double getQuantizedStartPosition(double masterPosition, int slaveStartBeatIndex = 0) const;
 
-private:
+    /**
+     * Get the beat grid for a deck.
+     * Returns nullptr if no grid is set.
+     */
     const BeatGrid* getBeatGrid(DeckIndex deck) const;
+
+private:
 
     // All atomic for lock-free UI/audio thread access
     std::atomic<int> masterDeck_;           // Stored as int, cast to DeckIndex

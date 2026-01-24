@@ -4,6 +4,7 @@
 #include "DeckAudioSource.h"
 #include "MixerParameters.h"
 #include "MeterLevels.h"
+#include "SyncManager.h"
 
 //==============================================================================
 /**
@@ -44,6 +45,11 @@ public:
     const MeterLevels& getMeterLevels() const { return meterLevels; }
 
     //==============================================================================
+    // Sync manager access for tempo sync control
+    fk2::SyncManager& getSyncManager() { return syncManager; }
+    const fk2::SyncManager& getSyncManager() const { return syncManager; }
+
+    //==============================================================================
     // AudioSource interface - mixes both decks
     void prepareToPlay(int samplesPerBlockExpected, double sampleRate) override;
     void releaseResources() override;
@@ -62,6 +68,10 @@ private:
     //==============================================================================
     // Lock-free level metering (updated by audio thread, read by UI thread)
     MeterLevels meterLevels;
+
+    //==============================================================================
+    // Sync manager for tempo sync coordination
+    fk2::SyncManager syncManager;
 
     //==============================================================================
     // Pre-allocated mixing buffers (avoid allocation on audio thread)
