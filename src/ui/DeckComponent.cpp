@@ -428,7 +428,7 @@ void DeckComponent::timerCallback()
     double length = deckAudioSource->getLength();
     double rate = deckAudioSource->getPlaybackRate();
 
-    // Check for pending quantized launch - trigger on master beat crossing
+    // Check for pending quantized launch - trigger when master reaches target beat
     if (pendingQuantizedLaunch)
     {
         auto& syncMgr = audioEngine->getSyncManager();
@@ -447,24 +447,16 @@ void DeckComponent::timerCallback()
 
                 if (masterGrid != nullptr && masterGrid->getBpm() > 0.0)
                 {
-                    // Check if we just crossed a beat boundary
-                    double phase = syncMgr.getBeatPhase(masterIdx, masterPos);
+                    // Check if master has reached or passed the target beat
+                    int currentMasterBeat = masterGrid->getBeatIndexAtTime(masterPos);
 
-                    // Launch when phase is near 0 (just crossed a beat)
-                    // Use small threshold to catch the beat crossing
-                    if (phase < 0.05 || phase > 0.95)
+                    if (currentMasterBeat >= pendingLaunchTargetMasterBeat)
                     {
-                        // Snap to next beat in slave's grid, then play
-                        if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
-                        {
-                            double currentPos = deckAudioSource->getPosition();
-                            int currentBeatIndex = beatGrid->getBeatIndexAtTime(currentPos);
-                            // Get next beat (current + 1 to ensure we move forward)
-                            double nextBeatTime = beatGrid->getBeatTimeAt(currentBeatIndex + 1);
-                            deckAudioSource->setPosition(nextBeatTime);
-                        }
+                        // Seek to pre-calculated slave beat position and play
+                        deckAudioSource->setPosition(pendingLaunchSlaveNextBeat);
                         deckAudioSource->play();
                         pendingQuantizedLaunch = false;
+                        pendingLaunchTargetMasterBeat = -1;
                         updatePlayingState();
                     }
                 }
@@ -571,9 +563,29 @@ void DeckComponent::handlePlay()
             // Only wait if master is actually playing
             if (masterDeck->isPlaying())
             {
-                // Set pending launch - will trigger on next beat in timerCallback
-                pendingQuantizedLaunch = true;
-                return;  // Don't play yet
+                const auto* masterGrid = syncMgr.getBeatGrid(masterIdx);
+                if (masterGrid != nullptr && masterGrid->getBpm() > 0.0)
+                {
+                    // Calculate target master beat (next beat from current position)
+                    double masterPos = masterDeck->getPosition();
+                    int currentMasterBeat = masterGrid->getBeatIndexAtTime(masterPos);
+                    pendingLaunchTargetMasterBeat = currentMasterBeat + 1;
+
+                    // Calculate slave's next beat from current position
+                    if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
+                    {
+                        double slavePos = deckAudioSource->getPosition();
+                        int currentSlaveBeat = beatGrid->getBeatIndexAtTime(slavePos);
+                        pendingLaunchSlaveNextBeat = beatGrid->getBeatTimeAt(currentSlaveBeat + 1);
+                    }
+                    else
+                    {
+                        pendingLaunchSlaveNextBeat = deckAudioSource->getPosition();
+                    }
+
+                    pendingQuantizedLaunch = true;
+                    return;  // Don't play yet
+                }
             }
         }
     }

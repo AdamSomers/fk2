@@ -117,6 +117,8 @@ private:
 
     // Quantized launch: pending play waiting for master beat crossing
     bool pendingQuantizedLaunch = false;
+    int pendingLaunchTargetMasterBeat = -1;  // Master beat index to trigger on
+    double pendingLaunchSlaveNextBeat = 0.0; // Slave position to seek to
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeckComponent)
