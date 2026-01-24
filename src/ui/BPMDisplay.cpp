@@ -3,15 +3,37 @@
 //==============================================================================
 BPMDisplay::BPMDisplay()
 {
-    // Configure BPM label - double-click to edit
-    bpmLabel.setJustificationType(juce::Justification::centred);
-    bpmLabel.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
-    bpmLabel.setFont(juce::FontOptions(18.0f));
-    bpmLabel.setEditable(false, true);  // Not single-click, yes double-click to edit
-    bpmLabel.addListener(this);
-    addAndMakeVisible(bpmLabel);
+    // Configure Track header label
+    trackHeaderLabel.setText("Track", juce::dontSendNotification);
+    trackHeaderLabel.setJustificationType(juce::Justification::centred);
+    trackHeaderLabel.setColour(juce::Label::textColourId, juce::Colour(0xff888888));
+    trackHeaderLabel.setFont(juce::FontOptions(10.0f));
+    addAndMakeVisible(trackHeaderLabel);
 
-    // Configure +/- fine-tune buttons
+    // Configure Track BPM label - double-click to edit
+    trackBpmLabel.setJustificationType(juce::Justification::centred);
+    trackBpmLabel.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
+    trackBpmLabel.setFont(juce::FontOptions(14.0f));
+    trackBpmLabel.setEditable(false, true);  // Not single-click, yes double-click to edit
+    trackBpmLabel.addListener(this);
+    addAndMakeVisible(trackBpmLabel);
+
+    // Configure Playback header label
+    playbackHeaderLabel.setText("Playback", juce::dontSendNotification);
+    playbackHeaderLabel.setJustificationType(juce::Justification::centred);
+    playbackHeaderLabel.setColour(juce::Label::textColourId, juce::Colour(0xff888888));
+    playbackHeaderLabel.setFont(juce::FontOptions(10.0f));
+    addAndMakeVisible(playbackHeaderLabel);
+
+    // Configure Playback BPM label - double-click to edit, accent blue color
+    playbackBpmLabel.setJustificationType(juce::Justification::centred);
+    playbackBpmLabel.setColour(juce::Label::textColourId, juce::Colour(0xff00bfff));  // Accent blue
+    playbackBpmLabel.setFont(juce::FontOptions(14.0f));
+    playbackBpmLabel.setEditable(false, true);  // Not single-click, yes double-click to edit
+    playbackBpmLabel.addListener(this);
+    addAndMakeVisible(playbackBpmLabel);
+
+    // Configure +/- fine-tune buttons (adjust Track Tempo)
     plusButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));
     plusButton.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
     plusButton.onClick = [this]() { adjustBpm(kFineTuneStep); };
@@ -23,105 +45,154 @@ BPMDisplay::BPMDisplay()
     addAndMakeVisible(minusButton);
 
     // Set initial display
-    updateLabel();
+    updateLabels();
 }
 
 //==============================================================================
-void BPMDisplay::setBaseBPM(double bpm)
+void BPMDisplay::setTrackTempo(double bpm)
 {
-    baseBPM = bpm;
-    previousValidBPM = bpm;
-    updateLabel();
+    if (isUpdating_) return;
+
+    trackTempo_ = bpm;
+    previousValidBPM_ = bpm;
+    updateLabels();
 }
 
 //==============================================================================
 void BPMDisplay::setPlaybackRate(double rate)
 {
-    playbackRate = rate;
-    updateLabel();
+    if (isUpdating_) return;
+
+    playbackRate_ = rate;
+    updateLabels();
 }
 
 //==============================================================================
-double BPMDisplay::getAdjustedBPM() const
+double BPMDisplay::getTrackTempo() const
 {
-    return baseBPM * playbackRate;
+    return trackTempo_;
+}
+
+//==============================================================================
+double BPMDisplay::getPlaybackTempo() const
+{
+    return trackTempo_ * playbackRate_;
 }
 
 //==============================================================================
 void BPMDisplay::setLowConfidence(bool isLow)
 {
-    lowConfidence = isLow;
-    updateLabel();
+    lowConfidence_ = isLow;
+    updateLabels();
 }
 
 //==============================================================================
 void BPMDisplay::adjustBpm(double delta)
 {
-    double newBpm = baseBPM + delta;
+    double newBpm = trackTempo_ + delta;
 
     // Clamp to valid range
     newBpm = juce::jlimit(kMinBpm, kMaxBpm, newBpm);
 
-    if (std::abs(newBpm - baseBPM) > 0.001)  // Only update if changed
+    if (std::abs(newBpm - trackTempo_) > 0.001)  // Only update if changed
     {
-        baseBPM = newBpm;
-        previousValidBPM = newBpm;
-        lowConfidence = false;  // Clear low confidence when user adjusts
-        updateLabel();
+        trackTempo_ = newBpm;
+        previousValidBPM_ = newBpm;
+        lowConfidence_ = false;  // Clear low confidence when user adjusts
+        updateLabels();
 
-        if (onBpmManuallyChanged)
-            onBpmManuallyChanged(baseBPM);
+        if (onTrackTempoChanged)
+            onTrackTempoChanged(trackTempo_);
     }
 }
 
 //==============================================================================
 void BPMDisplay::labelTextChanged(juce::Label* labelThatHasChanged)
 {
-    if (labelThatHasChanged == &bpmLabel)
+    if (isUpdating_) return;
+
+    isUpdating_ = true;
+
+    if (labelThatHasChanged == &trackBpmLabel)
     {
-        // Parse the entered value
-        double newBpm = bpmLabel.getText().getDoubleValue();
+        // User edited Track Tempo
+        double newBpm = trackBpmLabel.getText().getDoubleValue();
 
         // Validate range
         if (newBpm >= kMinBpm && newBpm <= kMaxBpm)
         {
-            baseBPM = newBpm;
-            previousValidBPM = newBpm;
-            lowConfidence = false;  // Clear low confidence when user edits
+            trackTempo_ = newBpm;
+            previousValidBPM_ = newBpm;
+            lowConfidence_ = false;  // Clear low confidence when user edits
 
-            if (onBpmManuallyChanged)
-                onBpmManuallyChanged(baseBPM);
+            if (onTrackTempoChanged)
+                onTrackTempoChanged(trackTempo_);
         }
         else
         {
             // Revert to previous valid BPM if out of range
-            baseBPM = previousValidBPM;
+            trackTempo_ = previousValidBPM_;
         }
 
-        updateLabel();
+        updateLabels();
     }
+    else if (labelThatHasChanged == &playbackBpmLabel)
+    {
+        // User edited Playback Tempo - need to adjust rate
+        double newPlaybackTempo = playbackBpmLabel.getText().getDoubleValue();
+
+        // Validate: playback tempo should be reasonable
+        // With rate limits 0.5-1.5, playback range is roughly trackTempo*0.5 to trackTempo*1.5
+        double minPlayback = trackTempo_ * 0.5;
+        double maxPlayback = trackTempo_ * 1.5;
+
+        if (newPlaybackTempo >= minPlayback && newPlaybackTempo <= maxPlayback && trackTempo_ > 0.0)
+        {
+            // Calculate the new rate needed
+            double requiredRate = newPlaybackTempo / trackTempo_;
+
+            // Clamp rate to valid range (0.5 to 1.5 = +/- 50%)
+            requiredRate = juce::jlimit(0.5, 1.5, requiredRate);
+
+            // Notify DeckComponent to update rate slider
+            if (onPlaybackTempoChanged)
+                onPlaybackTempoChanged(newPlaybackTempo);
+        }
+
+        // Always refresh display (rate will be updated via setPlaybackRate callback)
+        updateLabels();
+    }
+
+    isUpdating_ = false;
 }
 
 //==============================================================================
-void BPMDisplay::updateLabel()
+void BPMDisplay::updateLabels()
 {
-    // Don't update text while user is editing - it cancels the edit
-    if (bpmLabel.isBeingEdited())
-        return;
+    // Guard against recursive updates and don't update while editing
+    if (isUpdating_) return;
+    if (trackBpmLabel.isBeingEdited() || playbackBpmLabel.isBeingEdited()) return;
 
-    double adjusted = getAdjustedBPM();
-    // Format with two decimal places
-    juce::String text = juce::String(adjusted, 2);
-    // Add "?" suffix for low confidence indication
-    if (lowConfidence)
-        text += "?";
-    bpmLabel.setText(text, juce::dontSendNotification);
+    isUpdating_ = true;
 
-    // Change text color to indicate confidence
-    if (lowConfidence)
-        bpmLabel.setColour(juce::Label::textColourId, juce::Colour(0xffffaa00)); // Orange for uncertain
+    // Update Track Tempo label
+    juce::String trackText = juce::String(trackTempo_, 2);
+    if (lowConfidence_)
+        trackText += "?";
+    trackBpmLabel.setText(trackText, juce::dontSendNotification);
+
+    // Change track text color to indicate confidence
+    if (lowConfidence_)
+        trackBpmLabel.setColour(juce::Label::textColourId, juce::Colour(0xffffaa00)); // Orange for uncertain
     else
-        bpmLabel.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
+        trackBpmLabel.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
+
+    // Update Playback Tempo label (always in accent blue)
+    double playbackTempo = getPlaybackTempo();
+    playbackBpmLabel.setText(juce::String(playbackTempo, 2), juce::dontSendNotification);
+    playbackBpmLabel.setColour(juce::Label::textColourId, juce::Colour(0xff00bfff));  // Accent blue
+
+    isUpdating_ = false;
 }
 
 //==============================================================================
@@ -132,12 +203,6 @@ void BPMDisplay::paint(juce::Graphics& g)
     // Dark background matching deck style
     g.setColour(juce::Colour(0xff1a1a1a));
     g.fillRect(bounds);
-
-    // "BPM" label at top in smaller font
-    auto labelArea = bounds.removeFromTop(14.0f);
-    g.setColour(juce::Colour(0xff888888));
-    g.setFont(juce::FontOptions(10.0f));
-    g.drawText("BPM", labelArea, juce::Justification::centred);
 }
 
 //==============================================================================
@@ -145,25 +210,39 @@ void BPMDisplay::resized()
 {
     auto bounds = getLocalBounds();
 
-    // Small label area at top for "BPM" text (drawn in paint)
-    bounds.removeFromTop(14);
-
-    // Layout: [-] [bpmLabel] [+] with buttons at bottom
-    constexpr int buttonWidth = 20;
+    // Layout constants for compact dual display
+    constexpr int headerHeight = 12;
+    constexpr int valueHeight = 18;
+    constexpr int gap = 2;
     constexpr int buttonHeight = 16;
+    constexpr int buttonWidth = 20;
 
-    // Get the content area
-    auto contentArea = bounds.reduced(2, 0);
+    // Reduce padding for tighter layout
+    auto contentArea = bounds.reduced(2, 2);
 
-    // Position buttons at bottom of content area
-    auto buttonRow = contentArea.removeFromBottom(buttonHeight);
+    // Track header
+    trackHeaderLabel.setBounds(contentArea.removeFromTop(headerHeight));
 
-    // Minus button on left
-    minusButton.setBounds(buttonRow.removeFromLeft(buttonWidth));
-    // Plus button on right
-    plusButton.setBounds(buttonRow.removeFromRight(buttonWidth));
+    // Track BPM value
+    trackBpmLabel.setBounds(contentArea.removeFromTop(valueHeight));
 
-    // bpmLabel takes remaining center area (with some padding from buttons)
-    contentArea.removeFromBottom(2);
-    bpmLabel.setBounds(contentArea);
+    contentArea.removeFromTop(gap);
+
+    // Playback header
+    playbackHeaderLabel.setBounds(contentArea.removeFromTop(headerHeight));
+
+    // Playback BPM value
+    playbackBpmLabel.setBounds(contentArea.removeFromTop(valueHeight));
+
+    contentArea.removeFromTop(gap);
+
+    // Button row at bottom
+    auto buttonRow = contentArea.removeFromTop(buttonHeight);
+
+    // Center the buttons with some spacing
+    int totalButtonWidth = buttonWidth * 2 + 10;  // Two buttons plus spacing
+    int startX = (buttonRow.getWidth() - totalButtonWidth) / 2;
+
+    minusButton.setBounds(buttonRow.getX() + startX, buttonRow.getY(), buttonWidth, buttonHeight);
+    plusButton.setBounds(buttonRow.getX() + startX + buttonWidth + 10, buttonRow.getY(), buttonWidth, buttonHeight);
 }

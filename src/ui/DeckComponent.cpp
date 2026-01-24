@@ -82,13 +82,33 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
     resetBpmButton.onClick = [this]() { resetBeatGrid(); };
     addAndMakeVisible(resetBpmButton);
 
-    // Wire BPMDisplay callback for manual BPM changes
-    bpmDisplay.onBpmManuallyChanged = [this](double newBpm)
+    // Wire BPMDisplay callback for manual Track Tempo changes
+    bpmDisplay.onTrackTempoChanged = [this](double newBpm)
     {
         if (beatGrid != nullptr)
         {
             beatGrid->setBpm(newBpm);
             saveCurrentBeatGrid();
+        }
+    };
+
+    // Wire BPMDisplay callback for manual Playback Tempo changes
+    bpmDisplay.onPlaybackTempoChanged = [this](double newPlaybackTempo)
+    {
+        // Calculate required rate from desired playback tempo
+        double trackTempo = bpmDisplay.getTrackTempo();
+        if (trackTempo > 0.0)
+        {
+            double requiredRate = newPlaybackTempo / trackTempo;
+
+            // Clamp to valid pitch range (0.5 to 1.5 = +/- 50%)
+            requiredRate = juce::jlimit(0.5, 1.5, requiredRate);
+
+            // Convert to percentage for PitchFader (-50 to +50)
+            double percentage = (requiredRate - 1.0) * 100.0;
+
+            // Update pitch fader (this will trigger onRatioChanged -> deckAudioSource)
+            pitchFader.setPercentage(percentage);
         }
     };
 
@@ -123,7 +143,7 @@ void DeckComponent::initializeWaveform(juce::AudioFormatManager& formatManager)
     {
         if (beatGrid != nullptr)
         {
-            bpmDisplay.setBaseBPM(newBpm);
+            bpmDisplay.setTrackTempo(newBpm);
             bpmDisplay.setLowConfidence(false);  // User adjusted = confident
             saveCurrentBeatGrid();
         }
@@ -199,7 +219,7 @@ void DeckComponent::loadTrack(const juce::File& file)
         // Update pitch fader and BPM display with detected BPM
         double baseBPM = metadata.hasValidBpm() ? metadata.bpm : 120.0;
         pitchFader.setBaseBPM(baseBPM);
-        bpmDisplay.setBaseBPM(baseBPM);
+        bpmDisplay.setTrackTempo(baseBPM);
 
         // Set low confidence indicator (confidence < 0.7)
         bpmDisplay.setLowConfidence(metadata.bpmConfidence < 0.7);
@@ -270,7 +290,7 @@ void DeckComponent::resetBeatGrid()
         // Update UI
         double baseBPM = metadata.hasValidBpm() ? metadata.bpm : 120.0;
         pitchFader.setBaseBPM(baseBPM);
-        bpmDisplay.setBaseBPM(baseBPM);
+        bpmDisplay.setTrackTempo(baseBPM);
         bpmDisplay.setLowConfidence(metadata.bpmConfidence < 0.7);
 
         if (waveformView != nullptr)
@@ -328,10 +348,10 @@ void DeckComponent::resized()
     constexpr int topRowHeight = 30;
     constexpr int overviewHeight = 60;
     constexpr int scrollingHeight = 80;
-    constexpr int infoRowHeight = 50;  // Taller row for time + BPM
+    constexpr int infoRowHeight = 86;  // Taller row for dual BPM display (Track + Playback)
     constexpr int transportHeight = TransportControls::kButtonHeight;
     constexpr int pitchWidth = 50;
-    constexpr int bpmWidth = 75;
+    constexpr int bpmWidth = 80;  // Wider for dual tempo labels
     constexpr int gap = 5;
 
     // Top row: Load button and track name (leave space for deck label)
