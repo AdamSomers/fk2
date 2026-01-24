@@ -16,9 +16,14 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
     transportControls.onPlayPause = [this]()
     {
         if (deckAudioSource->isPlaying())
+        {
             deckAudioSource->pause();
+            pendingQuantizedLaunch = false;  // Cancel pending launch if pausing
+        }
         else
+        {
             handlePlay();  // Use quantized launch when synced
+        }
         updatePlayingState();
     };
 
@@ -274,6 +279,7 @@ bool DeckComponent::keyPressed(const juce::KeyPress& key)
         if (deckAudioSource->isPlaying())
         {
             deckAudioSource->pause();
+            pendingQuantizedLaunch = false;  // Cancel pending launch if pausing
         }
         else
         {
@@ -422,6 +428,48 @@ void DeckComponent::timerCallback()
     double length = deckAudioSource->getLength();
     double rate = deckAudioSource->getPlaybackRate();
 
+    // Check for pending quantized launch - trigger on master beat crossing
+    if (pendingQuantizedLaunch)
+    {
+        auto& syncMgr = audioEngine->getSyncManager();
+        fk2::DeckIndex masterIdx = syncMgr.getMasterDeck();
+
+        if (masterIdx != fk2::DeckIndex::None && masterIdx != getDeckIndex())
+        {
+            DeckAudioSource* masterDeck = (masterIdx == fk2::DeckIndex::A)
+                ? &audioEngine->getDeckA()
+                : &audioEngine->getDeckB();
+
+            if (masterDeck->isPlaying())
+            {
+                double masterPos = masterDeck->getPosition();
+                const auto* masterGrid = syncMgr.getBeatGrid(masterIdx);
+
+                if (masterGrid != nullptr && masterGrid->getBpm() > 0.0)
+                {
+                    // Check if we just crossed a beat boundary
+                    double phase = syncMgr.getBeatPhase(masterIdx, masterPos);
+
+                    // Launch when phase is near 0 (just crossed a beat)
+                    // Use small threshold to catch the beat crossing
+                    if (phase < 0.05 || phase > 0.95)
+                    {
+                        // Seek to our first downbeat and play
+                        if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
+                        {
+                            int downbeatPos = beatGrid->getDownbeatPosition();
+                            double slaveStartTime = beatGrid->getBeatTimeAt(downbeatPos);
+                            deckAudioSource->setPosition(slaveStartTime);
+                        }
+                        deckAudioSource->play();
+                        pendingQuantizedLaunch = false;
+                        updatePlayingState();
+                    }
+                }
+            }
+        }
+    }
+
     // Update waveform position
     if (waveformView != nullptr)
     {
@@ -508,26 +556,26 @@ void DeckComponent::handlePlay()
     auto& syncMgr = audioEngine->getSyncManager();
     fk2::DeckIndex myIndex = getDeckIndex();
 
-    // If sync enabled and not master, do quantized launch
+    // Quantized launch: if sync enabled and not master, wait for master beat
     if (syncMgr.isSyncEnabled(myIndex) && syncMgr.getMasterDeck() != myIndex)
     {
         fk2::DeckIndex masterIdx = syncMgr.getMasterDeck();
         if (masterIdx != fk2::DeckIndex::None)
         {
-            // Seek to first downbeat of slave track for aligned playback
-            if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
-            {
-                int downbeatPos = beatGrid->getDownbeatPosition();
-                double slaveStartTime = beatGrid->getBeatTimeAt(downbeatPos);
-                deckAudioSource->setPosition(slaveStartTime);
-            }
+            DeckAudioSource* masterDeck = (masterIdx == fk2::DeckIndex::A)
+                ? &audioEngine->getDeckA()
+                : &audioEngine->getDeckB();
 
-            // Play immediately - tempo sync handles BPM alignment
-            deckAudioSource->play();
-            return;
+            // Only wait if master is actually playing
+            if (masterDeck->isPlaying())
+            {
+                // Set pending launch - will trigger on next beat in timerCallback
+                pendingQuantizedLaunch = true;
+                return;  // Don't play yet
+            }
         }
     }
 
-    // Normal play (not synced or is master)
+    // Normal play (not synced, is master, or master not playing)
     deckAudioSource->play();
 }

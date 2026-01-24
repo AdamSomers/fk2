@@ -115,6 +115,9 @@ private:
     // Phase 5: Sync controls
     SyncButton syncButton;
 
+    // Quantized launch: pending play waiting for master beat crossing
+    bool pendingQuantizedLaunch = false;
+
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeckComponent)
 };
