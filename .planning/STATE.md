@@ -101,7 +101,7 @@ Recent decisions affecting current work:
 - Return 1.0 playback rate for all edge cases (master, no sync, invalid BPM)
 - Sync rate override: syncRate != 1.0 overrides manual pitch rate
 - Exact BPM ratio with full double precision (no rounding for drift prevention)
-- SyncButton uses ToggleButton for SYNC and TextButton for Master
+- SyncButton uses TextButton for SYNC (not ToggleButton, to avoid truncation) and TextButton for Master
 - Blue highlight for sync enabled, orange for master
 - Floor-based beat calculation for accurate quantized launch timing
 - Latency compensation: offset slave start by masterOvershoot for perfect alignment
@@ -117,6 +117,12 @@ None - Phase 5 complete, ready for Phase 6.
 
 ## Session Continuity
 
-Last session: 2026-01-23
-Stopped at: Phase 5 complete and verified
+Last session: 2026-01-24
+Stopped at: Quick task 001-ui-sizing-fixes complete
 Resume file: None
+
+## Quick Tasks Completed
+
+| ID | Name | Date | Summary |
+|----|------|------|---------|
+| 001 | UI Sizing Fixes | 2026-01-24 | Window height 700->600, SYNC button truncation fixed |
