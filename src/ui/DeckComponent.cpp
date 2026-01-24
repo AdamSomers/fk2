@@ -443,22 +443,16 @@ void DeckComponent::timerCallback()
             if (masterDeck->isPlaying())
             {
                 double masterPos = masterDeck->getPosition();
-                const auto* masterGrid = syncMgr.getBeatGrid(masterIdx);
 
-                if (masterGrid != nullptr && masterGrid->getBpm() > 0.0)
+                // Check if master has reached or passed the target beat time
+                if (masterPos >= pendingLaunchMasterBeatTime)
                 {
-                    // Check if master has reached or passed the target beat
-                    int currentMasterBeat = masterGrid->getBeatIndexAtTime(masterPos);
-
-                    if (currentMasterBeat >= pendingLaunchTargetMasterBeat)
-                    {
-                        // Seek to pre-calculated slave beat position and play
-                        deckAudioSource->setPosition(pendingLaunchSlaveNextBeat);
-                        deckAudioSource->play();
-                        pendingQuantizedLaunch = false;
-                        pendingLaunchTargetMasterBeat = -1;
-                        updatePlayingState();
-                    }
+                    // Seek to pre-calculated slave beat position and play
+                    deckAudioSource->setPosition(pendingLaunchSlaveNextBeat);
+                    deckAudioSource->play();
+                    pendingQuantizedLaunch = false;
+                    pendingLaunchMasterBeatTime = 0.0;
+                    updatePlayingState();
                 }
             }
         }
@@ -566,17 +560,21 @@ void DeckComponent::handlePlay()
                 const auto* masterGrid = syncMgr.getBeatGrid(masterIdx);
                 if (masterGrid != nullptr && masterGrid->getBpm() > 0.0)
                 {
-                    // Calculate target master beat (next beat from current position)
+                    // Calculate exact time of master's next beat using floor (not round)
                     double masterPos = masterDeck->getPosition();
-                    int currentMasterBeat = masterGrid->getBeatIndexAtTime(masterPos);
-                    pendingLaunchTargetMasterBeat = currentMasterBeat + 1;
+                    double masterBeatPeriod = 60.0 / masterGrid->getBpm();
+                    double masterRelativePos = masterPos - masterGrid->getFirstBeatTime();
+                    int masterCurrentBeat = static_cast<int>(std::floor(masterRelativePos / masterBeatPeriod));
+                    pendingLaunchMasterBeatTime = masterGrid->getBeatTimeAt(masterCurrentBeat + 1);
 
-                    // Calculate slave's next beat from current position
+                    // Calculate slave's next beat from current position using floor
                     if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
                     {
                         double slavePos = deckAudioSource->getPosition();
-                        int currentSlaveBeat = beatGrid->getBeatIndexAtTime(slavePos);
-                        pendingLaunchSlaveNextBeat = beatGrid->getBeatTimeAt(currentSlaveBeat + 1);
+                        double slaveBeatPeriod = 60.0 / beatGrid->getBpm();
+                        double slaveRelativePos = slavePos - beatGrid->getFirstBeatTime();
+                        int slaveCurrentBeat = static_cast<int>(std::floor(slaveRelativePos / slaveBeatPeriod));
+                        pendingLaunchSlaveNextBeat = beatGrid->getBeatTimeAt(slaveCurrentBeat + 1);
                     }
                     else
                     {
