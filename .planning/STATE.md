@@ -5,16 +5,16 @@
 See: .planning/PROJECT.md (updated 2026-01-22)
 
 **Core value:** The app must never fail during a live performance
-**Current focus:** Phase 6 - Session Management (next)
+**Current focus:** Phase 5.1 - Refine Sync Features (next)
 
 ## Current Position
 
-Phase: 5 of 7 (Sync Engine) - COMPLETE
+Phase: 5.1 of 7 (Refine Sync Features)
 Plan: 4 of 4 in current phase
 Status: Complete
-Last activity: 2026-01-23 - Phase 5 verified and complete
+Last activity: 2026-01-24 - Completed 05.1-04-PLAN.md (first-beat detection improvement)
 
-Progress: [██████████████████░░] ~90%
+Progress: [██████████████████░░] ~92%
 
 ## Performance Metrics
 
@@ -106,6 +106,9 @@ Recent decisions affecting current work:
 - Floor-based beat calculation for accurate quantized launch timing
 - Latency compensation: offset slave start by masterOvershoot for perfect alignment
 - Quantized launch plays from slave's next beat (not first beat of track)
+- Silence threshold 5% of max energy for leading silence detection in first-beat detection
+- Transient threshold 30% of max energy for first meaningful beat
+- Two-phase beat detection: silence skip then transient find
 
 ### Pending Todos
 
@@ -113,12 +116,16 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-None - Phase 5 complete, ready for Phase 6.
+None - Phase 5 complete, ready for Phase 5.1.
+
+### Roadmap Evolution
+
+- Phase 5.1 inserted after Phase 5: Refine Sync Features (INSERTED) - sync refinements discovered during Phase 5 work
 
 ## Session Continuity
 
 Last session: 2026-01-24
-Stopped at: Quick task 001-ui-sizing-fixes complete
+Stopped at: Completed 05.1-04-PLAN.md (first-beat detection improvement)
 Resume file: None
 
 ## Quick Tasks Completed
