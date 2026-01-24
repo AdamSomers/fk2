@@ -66,6 +66,22 @@ void AudioEngine::syncMasterSamplePosition(fk2::DeckIndex deck)
     }
 }
 
+void AudioEngine::resetMasterSamplePosition()
+{
+    // Sync accumulated samples to current master position
+    // Called when master deck position changes (seek, track load, master designation change)
+    fk2::DeckIndex masterIdx = syncManager.getMasterDeck();
+    if (masterIdx == fk2::DeckIndex::A) {
+        double pos = deckA.getPosition();
+        masterAccumulatedSamples_.store(static_cast<int64_t>(pos * currentSampleRate),
+                                        std::memory_order_relaxed);
+    } else if (masterIdx == fk2::DeckIndex::B) {
+        double pos = deckB.getPosition();
+        masterAccumulatedSamples_.store(static_cast<int64_t>(pos * currentSampleRate),
+                                        std::memory_order_relaxed);
+    }
+}
+
 void AudioEngine::cancelQuantizedLaunch(fk2::DeckIndex deck)
 {
     auto& state = (deck == fk2::DeckIndex::A) ? quantizedLaunchA : quantizedLaunchB;

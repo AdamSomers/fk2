@@ -38,6 +38,8 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
     syncButton.onMasterClicked = [this]()
     {
         audioEngine->getSyncManager().setMasterDeck(getDeckIndex());
+        // Reset master sample position when master designation changes
+        audioEngine->resetMasterSamplePosition();
     };
 
     // Sync mode toggle (beat vs downbeat/bar)
@@ -138,6 +140,11 @@ void DeckComponent::initializeWaveform(juce::AudioFormatManager& formatManager)
     waveformView->onSeek = [this](double position)
     {
         deckAudioSource->setPosition(position);
+        // Reset master sample position if this deck is master (seek changes master position)
+        if (audioEngine->getSyncManager().getMasterDeck() == getDeckIndex())
+        {
+            audioEngine->resetMasterSamplePosition();
+        }
     };
 
     // Wire grid changed callback for auto-save
@@ -242,6 +249,12 @@ void DeckComponent::loadTrack(const juce::File& file)
 
         // Update time display with track length
         timeDisplay.setTime(0.0, deckAudioSource->getLength(), 1.0);
+
+        // Reset master sample position if this deck is master (track load resets position)
+        if (audioEngine->getSyncManager().getMasterDeck() == getDeckIndex())
+        {
+            audioEngine->resetMasterSamplePosition();
+        }
 
         // Update play state
         updatePlayingState();

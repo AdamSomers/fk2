@@ -62,6 +62,9 @@ public:
     // Sync master sample position when deck position changes externally
     void syncMasterSamplePosition(fk2::DeckIndex deck);
 
+    // Reset/sync master sample position when master deck position changes (seek, track load, master change)
+    void resetMasterSamplePosition();
+
     //==============================================================================
     // AudioSource interface - mixes both decks
     void prepareToPlay(int samplesPerBlockExpected, double sampleRate) override;
