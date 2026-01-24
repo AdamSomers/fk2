@@ -40,6 +40,14 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
         audioEngine->getSyncManager().setMasterDeck(getDeckIndex());
     };
 
+    // Sync mode toggle (beat vs downbeat/bar)
+    syncButton.onSyncModeChanged = [this](bool toDownbeat)
+    {
+        if (audioEngine != nullptr) {
+            audioEngine->getSyncManager().setSyncToDownbeat(toDownbeat);
+        }
+    };
+
     addAndMakeVisible(syncButton);
 
     // Wire pitch fader to deck audio source
@@ -482,6 +490,7 @@ void DeckComponent::timerCallback()
     auto& syncMgr = audioEngine->getSyncManager();
     syncButton.setSyncEnabled(syncMgr.isSyncEnabled(getDeckIndex()));
     syncButton.setIsMaster(syncMgr.getMasterDeck() == getDeckIndex());
+    syncButton.setSyncToDownbeat(syncMgr.isSyncToDownbeat());
 }
 
 void DeckComponent::updatePlayingState()

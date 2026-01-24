@@ -29,6 +29,9 @@ public:
     // Get current playback ratio (1.0 + percentage/100)
     double getCurrentRatio() const;
 
+    // Set pitch slider percentage programmatically (-50 to +50)
+    void setPercentage(double percentage);
+
     //==============================================================================
     // Component interface
     void resized() override;
