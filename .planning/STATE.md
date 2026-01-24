@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-01-22)
 
 **Core value:** The app must never fail during a live performance
-**Current focus:** Phase 5 - Sync Engine (next)
+**Current focus:** Phase 5 - Sync Engine
 
 ## Current Position
 
-Phase: 4 of 7 (Beat Detection + Grids) - COMPLETE
-Plan: 4 of 4 in current phase
-Status: Complete
-Last activity: 2026-01-23 - Phase 4 verified and complete
+Phase: 5 of 7 (Sync Engine)
+Plan: 1 of 4 in current phase
+Status: In progress
+Last activity: 2026-01-24 - Completed 05-01-PLAN.md
 
-Progress: [███████████████] ~75%
+Progress: [████████████████░░░░] ~80%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 14
-- Average duration: 5.5 min
-- Total execution time: ~90 min (incl. UAT iterations)
+- Total plans completed: 15
+- Average duration: 5.3 min
+- Total execution time: ~92 min (incl. UAT iterations)
 
 **By Phase:**
 
@@ -31,10 +31,11 @@ Progress: [███████████████] ~75%
 | 02-dual-decks-mixing | 3 | 13min | 4.3min |
 | 03-waveform-visualization | 4 | 23min | 5.8min |
 | 04-beat-detection-grids | 4 | ~27min | ~7min |
+| 05-sync-engine | 1 | 2min | 2min |
 
 **Recent Trend:**
-- Last 5 plans: 3min, 6min, 4min, 3min, extended UAT
-- Note: 04-04 involved multiple UAT iteration cycles with extensive fixes
+- Last 5 plans: 6min, 4min, 3min, extended UAT, 2min
+- Note: 05-01 was straightforward implementation, no UAT required
 
 *Updated after each plan completion*
 
@@ -94,6 +95,10 @@ Recent decisions affecting current work:
 - Playhead always centered (CDJ-style, no clamping at track edges)
 - Ballistics damping factor: 0.92 for momentum scrolling
 - BPM snaps to nearest whole or 0.5 (musical values)
+- DeckIndex enum (A=0, B=1, None=-1) separate from DeckId for sync layer isolation
+- memory_order_release/acquire for BeatGrid pointer stores in SyncManager
+- Auto-assign master when first deck enables sync
+- Return 1.0 playback rate for all edge cases (master, no sync, invalid BPM)
 
 ### Pending Todos
 
@@ -101,10 +106,10 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-None - Phase 4 complete, ready for Phase 5.
+None - Phase 5 plan 01 complete, proceeding to 05-02.
 
 ## Session Continuity
 
-Last session: 2026-01-23
-Stopped at: Phase 4 complete and verified
+Last session: 2026-01-24
+Stopped at: Completed 05-01-PLAN.md
 Resume file: None
