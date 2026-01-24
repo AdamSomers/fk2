@@ -10,9 +10,9 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 ## Current Position
 
 Phase: 5.1 of 7 (Refine Sync Features)
-Plan: 4 of 4 in current phase
-Status: Complete
-Last activity: 2026-01-24 - Completed 05.1-04-PLAN.md (first-beat detection improvement)
+Plan: 3 of 5 in current phase
+Status: In Progress
+Last activity: 2026-01-24 - Completed 05.1-03-PLAN.md (Master button text + sync mode toggle)
 
 Progress: [██████████████████░░] ~92%
 
@@ -109,6 +109,9 @@ Recent decisions affecting current work:
 - Silence threshold 5% of max energy for leading silence detection in first-beat detection
 - Transient threshold 30% of max energy for first meaningful beat
 - Two-phase beat detection: silence skip then transient find
+- Default sync mode is beat (fast), not downbeat - toggling 'Bar' enables downbeat sync
+- Sync mode is global preference, not per-deck - both deck toggles show same state
+- Master button text changed from 'M' to 'Master' for clarity
 
 ### Pending Todos
 
@@ -125,7 +128,7 @@ None - Phase 5 complete, ready for Phase 5.1.
 ## Session Continuity
 
 Last session: 2026-01-24
-Stopped at: Completed 05.1-04-PLAN.md (first-beat detection improvement)
+Stopped at: Completed 05.1-03-PLAN.md (Master button text + sync mode toggle)
 Resume file: None
 
 ## Quick Tasks Completed
