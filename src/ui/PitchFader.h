@@ -7,7 +7,7 @@
 /**
  * PitchFader - Vertical pitch slider with BPM display
  *
- * Provides +/- 50% pitch range with reset button and BPM display.
+ * Provides +/- 50% pitch range with double-click reset and BPM display.
  * Hold Shift for fine pitch control (0.01% steps).
  */
 class PitchFader : public juce::Component,
@@ -45,7 +45,6 @@ private:
 
     //==============================================================================
     juce::Slider pitchSlider;
-    juce::TextButton resetButton { "0" };
     juce::Label bpmLabel;
 
     double baseBPM = 120.0;

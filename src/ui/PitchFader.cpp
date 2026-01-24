@@ -11,20 +11,14 @@ PitchFader::PitchFader()
     pitchSlider.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
     pitchSlider.addListener(this);
 
+    // Enable double-click to reset to 0% (neutral pitch)
+    pitchSlider.setDoubleClickReturnValue(true, 0.0);
+
     // Dark slider styling
     pitchSlider.setColour(juce::Slider::backgroundColourId, juce::Colour(0xff1a1a1a));
     pitchSlider.setColour(juce::Slider::trackColourId, juce::Colour(0xff4a4a4a));
     pitchSlider.setColour(juce::Slider::thumbColourId, juce::Colour(0xff6a6a6a));
     addAndMakeVisible(pitchSlider);
-
-    // Configure reset button (snaps to 0%)
-    resetButton.onClick = [this]()
-    {
-        pitchSlider.setValue(0.0);
-    };
-    resetButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));
-    resetButton.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
-    addAndMakeVisible(resetButton);
 
     // Configure BPM display label
     bpmLabel.setJustificationType(juce::Justification::centred);
@@ -57,13 +51,10 @@ void PitchFader::resized()
 {
     auto area = getLocalBounds();
 
-    // BPM label at bottom (2 lines for BPM and percentage)
+    // BPM label at bottom
     bpmLabel.setBounds(area.removeFromBottom(35));
 
-    // Reset button above BPM label
-    resetButton.setBounds(area.removeFromBottom(25).reduced(5, 2));
-
-    // Slider takes remaining space
+    // Slider takes remaining space (no more reset button)
     pitchSlider.setBounds(area.reduced(5, 5));
 }
 
