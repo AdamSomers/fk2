@@ -359,13 +359,17 @@ void DeckComponent::resized()
 
     // Transport row: sync button, play/pause button, and reset button
     auto transportRow = area.removeFromTop(transportHeight);
-    constexpr int resetWidth = 55;
-    constexpr int syncWidth = 80;
+    constexpr int resetWidth = 50;
+    constexpr int syncWidth = 90;
+    constexpr int playMaxWidth = 100;
     resetBpmButton.setBounds(transportRow.removeFromRight(resetWidth));
     transportRow.removeFromRight(gap);
     syncButton.setBounds(transportRow.removeFromLeft(syncWidth));
     transportRow.removeFromLeft(gap);
-    transportControls.setBounds(transportRow);
+    // Constrain play/pause button width
+    int playWidth = juce::jmin(transportRow.getWidth(), playMaxWidth);
+    int playX = transportRow.getX() + (transportRow.getWidth() - playWidth) / 2;
+    transportControls.setBounds(playX, transportRow.getY(), playWidth, transportRow.getHeight());
 
     // Position pitch fader spanning both waveforms
     pitchFader.setBounds(pitchArea);
