@@ -454,7 +454,15 @@ void DeckComponent::timerCallback()
                     // Use small threshold to catch the beat crossing
                     if (phase < 0.05 || phase > 0.95)
                     {
-                        // Play from current position (no seek - user positioned the playhead)
+                        // Snap to next beat in slave's grid, then play
+                        if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
+                        {
+                            double currentPos = deckAudioSource->getPosition();
+                            int currentBeatIndex = beatGrid->getBeatIndexAtTime(currentPos);
+                            // Get next beat (current + 1 to ensure we move forward)
+                            double nextBeatTime = beatGrid->getBeatTimeAt(currentBeatIndex + 1);
+                            deckAudioSource->setPosition(nextBeatTime);
+                        }
                         deckAudioSource->play();
                         pendingQuantizedLaunch = false;
                         updatePlayingState();
