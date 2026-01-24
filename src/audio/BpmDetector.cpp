@@ -109,24 +109,20 @@ double BpmDetector::findFirstBeat(juce::AudioFormatReader* reader, double bpm) {
 
     // Scan first 10 seconds
     const int maxSamples = static_cast<int>(kFirstBeatSearchSeconds * sampleRate);
-    const int numWindows = maxSamples / hopSizeSamples;
 
     juce::AudioBuffer<float> buffer(1, windowSizeSamples);
     std::vector<float> energyProfile;
-    energyProfile.reserve(static_cast<size_t>(numWindows));
+    energyProfile.reserve(static_cast<size_t>(maxSamples / hopSizeSamples));
 
-    for (int i = 0; i < numWindows; ++i) {
-        const int startSample = i * hopSizeSamples;
-
-        // Ensure we don't read past file length
-        if (startSample + windowSizeSamples > static_cast<int>(reader->lengthInSamples)) {
-            break;
-        }
-
+    // Build energy profile
+    for (int startSample = 0;
+         startSample + windowSizeSamples < maxSamples &&
+         startSample + windowSizeSamples < static_cast<int>(reader->lengthInSamples);
+         startSample += hopSizeSamples)
+    {
         buffer.clear();
         reader->read(&buffer, 0, windowSizeSamples, startSample, true, false);
-
-        const float energy = buffer.getRMSLevel(0, 0, windowSizeSamples);
+        float energy = buffer.getRMSLevel(0, 0, windowSizeSamples);
         energyProfile.push_back(energy);
     }
 
@@ -134,24 +130,48 @@ double BpmDetector::findFirstBeat(juce::AudioFormatReader* reader, double bpm) {
         return 0.0;
     }
 
-    // Find first significant spike (above threshold)
-    const float maxEnergy = *std::max_element(energyProfile.begin(), energyProfile.end());
-    const float threshold = maxEnergy * 0.3f; // 30% of max
+    // Establish thresholds
+    float maxEnergy = *std::max_element(energyProfile.begin(), energyProfile.end());
 
+    // Silence threshold: anything below 5% of max is considered silence
+    float silenceThreshold = maxEnergy * 0.05f;
+
+    // Transient threshold: significant spike is 30% of max
+    float transientThreshold = maxEnergy * 0.3f;
+
+    // Phase 1: Find first non-silent frame
+    size_t firstNonSilent = 0;
     for (size_t i = 0; i < energyProfile.size(); ++i) {
-        if (energyProfile[i] > threshold) {
-            // This is roughly where the first beat is
-            const double timeSeconds = (static_cast<double>(i) * hopSizeSamples) / sampleRate;
-
-            // Quantize to beat grid
-            const double beatPeriod = 60.0 / bpm;
-            const double quantizedTime = std::round(timeSeconds / beatPeriod) * beatPeriod;
-
-            return quantizedTime;
+        if (energyProfile[i] > silenceThreshold) {
+            firstNonSilent = i;
+            break;
         }
     }
 
-    return 0.0; // Default to track start
+    // Phase 2: From first non-silent frame, find first significant transient
+    for (size_t i = firstNonSilent; i < energyProfile.size(); ++i) {
+        if (energyProfile[i] > transientThreshold) {
+            // Found first meaningful transient (likely the first kick)
+            double timeSeconds = (static_cast<double>(i) * hopSizeSamples) / sampleRate;
+
+            // Quantize to beat grid
+            double beatPeriod = 60.0 / bpm;
+            double quantizedTime = std::round(timeSeconds / beatPeriod) * beatPeriod;
+
+            // Ensure we don't return negative time
+            return std::max(0.0, quantizedTime);
+        }
+    }
+
+    // Fallback: if no transient above threshold found, use first non-silent frame
+    if (firstNonSilent > 0) {
+        double timeSeconds = (static_cast<double>(firstNonSilent) * hopSizeSamples) / sampleRate;
+        double beatPeriod = 60.0 / bpm;
+        return std::max(0.0, std::round(timeSeconds / beatPeriod) * beatPeriod);
+    }
+
+    // Track starts immediately (no leading silence detected)
+    return 0.0;
 }
 
 } // namespace fk2
