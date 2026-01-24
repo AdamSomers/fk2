@@ -17,7 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Waveform Visualization** - Waveform display with playhead and meters
 - [x] **Phase 4: Beat Detection + Grids** - BPM detection and editable beat grids
 - [x] **Phase 5: Sync Engine** - Phase-locked tempo sync between decks
-- [ ] **Phase 5.1: Refine Sync Features** - (INSERTED) Sync refinements discovered during Phase 5
+- [x] **Phase 5.1: Refine Sync Features** - (INSERTED) Sync refinements discovered during Phase 5
 - [ ] **Phase 6: Session Management** - Cue points, sidecar files, session save/load
 - [ ] **Phase 7: MIDI + Stability** - MIDI learn and comprehensive error handling
 
@@ -121,11 +121,11 @@ Plans:
 **Plans**: 5 plans in 2 waves
 
 Plans:
-- [ ] 05.1-01-PLAN.md — BPM UI refactoring for dual Track/Playback tempo display
-- [ ] 05.1-02-PLAN.md — Rate slider double-click reset, remove reset button
-- [ ] 05.1-03-PLAN.md — Master button text change, sync mode toggle
-- [ ] 05.1-04-PLAN.md — First-beat detection improvement (skip silence)
-- [ ] 05.1-05-PLAN.md — Human verification checkpoint
+- [x] 05.1-01-PLAN.md — BPM UI refactoring for dual Track/Playback tempo display
+- [x] 05.1-02-PLAN.md — Rate slider double-click reset, remove reset button
+- [x] 05.1-03-PLAN.md — Master button text change, sync mode toggle
+- [x] 05.1-04-PLAN.md — First-beat detection improvement (skip silence)
+- [x] 05.1-05-PLAN.md — Human verification checkpoint
 
 ### Phase 6: Session Management
 **Goal**: User can save/load sessions and track metadata persists via sidecar files
@@ -173,10 +173,10 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 5.1 -> 6 -> 7
 | 3. Waveform Visualization | 4/4 | Complete | 2026-01-23 |
 | 4. Beat Detection + Grids | 4/4 | Complete | 2026-01-23 |
 | 5. Sync Engine | 4/4 | Complete | 2026-01-23 |
-| 5.1 Refine Sync Features | 0/5 | Planned | - |
+| 5.1 Refine Sync Features | 5/5 | Complete | 2026-01-24 |
 | 6. Session Management | 0/TBD | Not started | - |
 | 7. MIDI + Stability | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-01-22*
-*Last updated: 2026-01-24 after Phase 5.1 planning complete*
+*Last updated: 2026-01-24 after Phase 5.1 execution complete*
