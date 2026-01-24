@@ -30,7 +30,8 @@ public:
     double getCurrentRatio() const;
 
     // Set pitch slider percentage programmatically (-50 to +50)
-    void setPercentage(double percentage);
+    // notify=true triggers onRatioChanged callback, notify=false updates silently
+    void setPercentage(double percentage, bool notify = true);
 
     //==============================================================================
     // Component interface

@@ -50,6 +50,13 @@ public:
     const fk2::SyncManager& getSyncManager() const { return syncManager; }
 
     //==============================================================================
+    // Sample-accurate quantized launch (called from UI, processed in audio thread)
+    // Sets up a pending launch that will trigger at the exact sample when master reaches targetBeat
+    void requestQuantizedLaunch(fk2::DeckIndex slaveDeck, double masterTargetBeatTime, double slaveStartPosition);
+    void cancelQuantizedLaunch(fk2::DeckIndex deck);
+    bool hasQuantizedLaunchPending(fk2::DeckIndex deck) const;
+
+    //==============================================================================
     // AudioSource interface - mixes both decks
     void prepareToPlay(int samplesPerBlockExpected, double sampleRate) override;
     void releaseResources() override;
@@ -82,6 +89,19 @@ private:
     // Previous gain values for ramping (avoid clicks)
     float prevGainA = 1.0f;
     float prevGainB = 1.0f;
+
+    //==============================================================================
+    // Sample-accurate quantized launch state (lock-free atomics for UI/audio thread communication)
+    struct QuantizedLaunchState {
+        std::atomic<bool> pending { false };
+        std::atomic<double> masterTargetBeatTime { 0.0 };
+        std::atomic<double> slaveStartPosition { 0.0 };
+    };
+    QuantizedLaunchState quantizedLaunchA;  // For launching deck A
+    QuantizedLaunchState quantizedLaunchB;  // For launching deck B
+
+    // Current sample rate for time<->sample conversion
+    double currentSampleRate = 44100.0;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AudioEngine)

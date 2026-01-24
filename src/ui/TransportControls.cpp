@@ -5,6 +5,7 @@ TransportControls::TransportControls()
 {
     // Configure play/pause toggle button
     playPauseButton.setClickingTogglesState(false);
+    playPauseButton.setTriggeredOnMouseDown(true);  // Fire on button down for tighter timing
     playPauseButton.onClick = [this]()
     {
         if (onPlayPause)

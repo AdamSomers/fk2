@@ -46,11 +46,13 @@ double PitchFader::getCurrentRatio() const
     return 1.0 + (percentage / 100.0);
 }
 
-void PitchFader::setPercentage(double percentage)
+void PitchFader::setPercentage(double percentage, bool notify)
 {
     // Clamp to valid range
     percentage = juce::jlimit(-50.0, 50.0, percentage);
-    pitchSlider.setValue(percentage, juce::sendNotificationAsync);
+    pitchSlider.setValue(percentage, notify ? juce::sendNotificationAsync : juce::dontSendNotification);
+    if (!notify)
+        updateBPMDisplay();  // Still update the display
 }
 
 //==============================================================================

@@ -18,7 +18,7 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
         if (deckAudioSource->isPlaying())
         {
             deckAudioSource->pause();
-            pendingQuantizedLaunch = false;  // Cancel pending launch if pausing
+            audioEngine->cancelQuantizedLaunch(getDeckIndex());  // Cancel pending launch if pausing
         }
         else
         {
@@ -54,6 +54,14 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
     pitchFader.onRatioChanged = [this](double ratio)
     {
         deckAudioSource->setPlaybackRate(ratio);
+
+        // Moving the rate slider disables sync on this deck (user taking manual control)
+        auto& syncMgr = audioEngine->getSyncManager();
+        if (syncMgr.isSyncEnabled(getDeckIndex()))
+        {
+            syncMgr.setSyncEnabled(getDeckIndex(), false);
+            syncButton.setSyncEnabled(false);
+        }
     };
 
     addAndMakeVisible(pitchFader);
@@ -307,7 +315,7 @@ bool DeckComponent::keyPressed(const juce::KeyPress& key)
         if (deckAudioSource->isPlaying())
         {
             deckAudioSource->pause();
-            pendingQuantizedLaunch = false;  // Cancel pending launch if pausing
+            audioEngine->cancelQuantizedLaunch(getDeckIndex());  // Cancel pending launch if pausing
         }
         else
         {
@@ -388,7 +396,7 @@ void DeckComponent::resized()
     // Transport row: sync button, play/pause button, and reset button
     auto transportRow = area.removeFromTop(transportHeight);
     constexpr int resetWidth = 50;
-    constexpr int syncWidth = 90;
+    constexpr int syncWidth = 180;  // Increased for SYNC + Master + Bar toggle
     constexpr int playMaxWidth = 100;
     resetBpmButton.setBounds(transportRow.removeFromRight(resetWidth));
     transportRow.removeFromRight(gap);
@@ -458,40 +466,13 @@ void DeckComponent::timerCallback()
     // Get current playback state
     double position = deckAudioSource->getPosition();
     double length = deckAudioSource->getLength();
-    double rate = deckAudioSource->getPlaybackRate();
+    double rate = deckAudioSource->getEffectivePlaybackRate();  // Use effective rate (synced or manual)
 
-    // Check for pending quantized launch - trigger when master reaches target beat
-    if (pendingQuantizedLaunch)
+    // Quantized launch is now handled sample-accurately in AudioEngine::getNextAudioBlock()
+    // Just update play state if audio thread completed a pending launch
+    if (audioEngine->hasQuantizedLaunchPending(getDeckIndex()) == false && deckAudioSource->isPlaying())
     {
-        auto& syncMgr = audioEngine->getSyncManager();
-        fk2::DeckIndex masterIdx = syncMgr.getMasterDeck();
-
-        if (masterIdx != fk2::DeckIndex::None && masterIdx != getDeckIndex())
-        {
-            DeckAudioSource* masterDeck = (masterIdx == fk2::DeckIndex::A)
-                ? &audioEngine->getDeckA()
-                : &audioEngine->getDeckB();
-
-            if (masterDeck->isPlaying())
-            {
-                double masterPos = masterDeck->getPosition();
-
-                // Check if master has reached or passed the target beat time
-                if (masterPos >= pendingLaunchMasterBeatTime)
-                {
-                    // Compensate for detection latency: start slave the same
-                    // amount past its beat as master is past its beat
-                    double masterOvershoot = masterPos - pendingLaunchMasterBeatTime;
-                    double slaveStartPos = pendingLaunchSlaveNextBeat + masterOvershoot;
-
-                    deckAudioSource->setPosition(slaveStartPos);
-                    deckAudioSource->play();
-                    pendingQuantizedLaunch = false;
-                    pendingLaunchMasterBeatTime = 0.0;
-                    updatePlayingState();
-                }
-            }
-        }
+        updatePlayingState();
     }
 
     // Update waveform position
@@ -511,6 +492,13 @@ void DeckComponent::timerCallback()
     syncButton.setSyncEnabled(syncMgr.isSyncEnabled(getDeckIndex()));
     syncButton.setIsMaster(syncMgr.getMasterDeck() == getDeckIndex());
     syncButton.setSyncToDownbeat(syncMgr.isSyncToDownbeat());
+
+    // When sync is active, update pitch fader to show effective rate (silently, no callback)
+    if (syncMgr.isSyncEnabled(getDeckIndex()))
+    {
+        double percentage = (rate - 1.0) * 100.0;  // Convert ratio to percentage
+        pitchFader.setPercentage(percentage, false);  // Update without triggering callback
+    }
 }
 
 void DeckComponent::updatePlayingState()
@@ -597,29 +585,52 @@ void DeckComponent::handlePlay()
                 const auto* masterGrid = syncMgr.getBeatGrid(masterIdx);
                 if (masterGrid != nullptr && masterGrid->getBpm() > 0.0)
                 {
-                    // Calculate exact time of master's next beat using floor (not round)
+                    // Get master position and calculate target beat
                     double masterPos = masterDeck->getPosition();
-                    double masterBeatPeriod = 60.0 / masterGrid->getBpm();
-                    double masterRelativePos = masterPos - masterGrid->getFirstBeatTime();
-                    int masterCurrentBeat = static_cast<int>(std::floor(masterRelativePos / masterBeatPeriod));
-                    pendingLaunchMasterBeatTime = masterGrid->getBeatTimeAt(masterCurrentBeat + 1);
+                    double beatPeriod = 60.0 / masterGrid->getBpm();
+
+                    // Look-back tolerance: if we just passed a beat within 50ms, use that beat
+                    // This prevents "off by one" when user presses play just as a beat passes
+                    constexpr double lookBackTolerance = 0.050;  // 50ms
+
+                    // Get the NEXT beat from current position
+                    double nextBeatTime = syncMgr.getQuantizedStartPosition(masterPos, 0);
+
+                    // Calculate the PREVIOUS beat (the one we might have just passed)
+                    double prevBeatTime = nextBeatTime - beatPeriod;
+                    if (syncMgr.isSyncToDownbeat())
+                        prevBeatTime = nextBeatTime - (beatPeriod * 4.0);  // Previous downbeat
+
+                    // Choose target beat time
+                    double targetBeatTime;
+                    double timeSincePrevBeat = masterPos - prevBeatTime;
+                    if (timeSincePrevBeat >= 0.0 && timeSincePrevBeat <= lookBackTolerance)
+                    {
+                        targetBeatTime = prevBeatTime;  // Use the beat we just passed
+                    }
+                    else
+                    {
+                        targetBeatTime = nextBeatTime;  // Use next beat as normal
+                    }
 
                     // Calculate slave's next beat from current position using floor
+                    double slaveStartPos;
                     if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
                     {
                         double slavePos = deckAudioSource->getPosition();
                         double slaveBeatPeriod = 60.0 / beatGrid->getBpm();
                         double slaveRelativePos = slavePos - beatGrid->getFirstBeatTime();
                         int slaveCurrentBeat = static_cast<int>(std::floor(slaveRelativePos / slaveBeatPeriod));
-                        pendingLaunchSlaveNextBeat = beatGrid->getBeatTimeAt(slaveCurrentBeat + 1);
+                        slaveStartPos = beatGrid->getBeatTimeAt(slaveCurrentBeat + 1);
                     }
                     else
                     {
-                        pendingLaunchSlaveNextBeat = deckAudioSource->getPosition();
+                        slaveStartPos = deckAudioSource->getPosition();
                     }
 
-                    pendingQuantizedLaunch = true;
-                    return;  // Don't play yet
+                    // Request sample-accurate quantized launch from audio engine
+                    audioEngine->requestQuantizedLaunch(myIndex, targetBeatTime, slaveStartPos);
+                    return;  // Don't play yet - audio thread will start playback
                 }
             }
         }

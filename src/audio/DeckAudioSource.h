@@ -45,9 +45,12 @@ public:
 
     //==============================================================================
     // Sync-controlled playback rate - set by SyncManager when sync is enabled
-    // When syncedPlaybackRate != 1.0, it overrides manual playback rate
+    // When syncedPlaybackRate > 0.0, it overrides manual playback rate
     void setSyncedPlaybackRate(double rate);
     double getSyncedPlaybackRate() const;
+
+    // Get the effective playback rate actually being used (synced or manual)
+    double getEffectivePlaybackRate() const;
 
     //==============================================================================
     // File info

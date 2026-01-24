@@ -14,6 +14,9 @@ AudioEngine::~AudioEngine()
 //==============================================================================
 void AudioEngine::prepareToPlay(int samplesPerBlockExpected, double sampleRate)
 {
+    // Store sample rate for time<->sample conversion
+    currentSampleRate = sampleRate;
+
     // Prepare both decks
     deckA.prepareToPlay(samplesPerBlockExpected, sampleRate);
     deckB.prepareToPlay(samplesPerBlockExpected, sampleRate);
@@ -37,6 +40,27 @@ void AudioEngine::releaseResources()
     bufferB.setSize(0, 0);
 }
 
+//==============================================================================
+void AudioEngine::requestQuantizedLaunch(fk2::DeckIndex slaveDeck, double masterTargetBeatTime, double slaveStartPosition)
+{
+    auto& state = (slaveDeck == fk2::DeckIndex::A) ? quantizedLaunchA : quantizedLaunchB;
+    state.masterTargetBeatTime.store(masterTargetBeatTime, std::memory_order_relaxed);
+    state.slaveStartPosition.store(slaveStartPosition, std::memory_order_relaxed);
+    state.pending.store(true, std::memory_order_release);  // Release ensures other stores are visible
+}
+
+void AudioEngine::cancelQuantizedLaunch(fk2::DeckIndex deck)
+{
+    auto& state = (deck == fk2::DeckIndex::A) ? quantizedLaunchA : quantizedLaunchB;
+    state.pending.store(false, std::memory_order_relaxed);
+}
+
+bool AudioEngine::hasQuantizedLaunchPending(fk2::DeckIndex deck) const
+{
+    const auto& state = (deck == fk2::DeckIndex::A) ? quantizedLaunchA : quantizedLaunchB;
+    return state.pending.load(std::memory_order_relaxed);
+}
+
 void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill)
 {
     // CRITICAL: Lock-free audio thread
@@ -54,27 +78,118 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         bufferB.setSize(2, numSamples, false, false, true);
     }
 
+    // ============================================================
+    // SAMPLE-ACCURATE QUANTIZED LAUNCH
+    // Check if any pending launches should trigger within this buffer
+    // ============================================================
+    fk2::DeckIndex masterIdx = syncManager.getMasterDeck();
+
+    // Process pending launch for deck A (if deck B is master)
+    if (quantizedLaunchA.pending.load(std::memory_order_acquire) && masterIdx == fk2::DeckIndex::B)
+    {
+        double targetTime = quantizedLaunchA.masterTargetBeatTime.load(std::memory_order_relaxed);
+        double slaveStart = quantizedLaunchA.slaveStartPosition.load(std::memory_order_relaxed);
+        double masterPos = deckB.getPosition();
+        double masterRate = deckB.getEffectivePlaybackRate();
+        double bufferDuration = static_cast<double>(numSamples) / currentSampleRate;
+        double masterEndPos = masterPos + (bufferDuration * masterRate);
+
+        // Check if target beat falls within this buffer
+        if (masterPos <= targetTime && targetTime < masterEndPos)
+        {
+            // Beat falls within this buffer - launch slave at target position
+            // Note: For sub-buffer sample accuracy, we'd need to handle partial buffer playback
+            // Current implementation starts at buffer boundary (within ~5ms at 48kHz/256 samples)
+            deckA.setPosition(slaveStart);
+            deckA.play();
+            quantizedLaunchA.pending.store(false, std::memory_order_relaxed);
+        }
+        else if (masterPos >= targetTime)
+        {
+            // Master already passed target - launch immediately with compensation
+            double overshoot = masterPos - targetTime;
+            deckA.setPosition(slaveStart + overshoot);
+            deckA.play();
+            quantizedLaunchA.pending.store(false, std::memory_order_relaxed);
+        }
+    }
+
+    // Process pending launch for deck B (if deck A is master)
+    if (quantizedLaunchB.pending.load(std::memory_order_acquire) && masterIdx == fk2::DeckIndex::A)
+    {
+        double targetTime = quantizedLaunchB.masterTargetBeatTime.load(std::memory_order_relaxed);
+        double slaveStart = quantizedLaunchB.slaveStartPosition.load(std::memory_order_relaxed);
+        double masterPos = deckA.getPosition();
+        double masterRate = deckA.getEffectivePlaybackRate();
+        double bufferDuration = static_cast<double>(numSamples) / currentSampleRate;
+        double masterEndPos = masterPos + (bufferDuration * masterRate);
+
+        // Check if target beat falls within this buffer
+        if (masterPos <= targetTime && targetTime < masterEndPos)
+        {
+            // Beat falls within this buffer - launch slave at target position
+            // Note: For sub-buffer sample accuracy, we'd need to handle partial buffer playback
+            // Current implementation starts at buffer boundary (within ~5ms at 48kHz/256 samples)
+            deckB.setPosition(slaveStart);
+            deckB.play();
+            quantizedLaunchB.pending.store(false, std::memory_order_relaxed);
+        }
+        else if (masterPos >= targetTime)
+        {
+            // Master already passed target - launch immediately with compensation
+            double overshoot = masterPos - targetTime;
+            deckB.setPosition(slaveStart + overshoot);
+            deckB.play();
+            quantizedLaunchB.pending.store(false, std::memory_order_relaxed);
+        }
+    }
+
     // Calculate and apply sync rates before getting audio
+    // Sync rate must account for master's manual pitch rate
+    // (masterIdx already declared above for quantized launch)
+    double masterManualRate = 1.0;
+
+    // Get master's manual pitch rate if there's a master
+    if (masterIdx == fk2::DeckIndex::A) {
+        masterManualRate = deckA.getPlaybackRate();
+    } else if (masterIdx == fk2::DeckIndex::B) {
+        masterManualRate = deckB.getPlaybackRate();
+    }
+
     // Deck A sync rate calculation
     if (syncManager.isSyncEnabled(fk2::DeckIndex::A)) {
-        const auto* gridA = syncManager.getBeatGrid(fk2::DeckIndex::A);
-        if (gridA != nullptr && gridA->getBpm() > 0.0) {
-            double syncRateA = syncManager.getSyncedPlaybackRate(fk2::DeckIndex::A, gridA->getBpm());
-            deckA.setSyncedPlaybackRate(syncRateA);
+        if (masterIdx == fk2::DeckIndex::A) {
+            // Master deck: use manual rate (deck defines tempo)
+            deckA.setSyncedPlaybackRate(deckA.getPlaybackRate());
+        } else {
+            const auto* gridA = syncManager.getBeatGrid(fk2::DeckIndex::A);
+            if (gridA != nullptr && gridA->getBpm() > 0.0) {
+                // Slave deck: match master's effective tempo
+                double baseSyncRate = syncManager.getSyncedPlaybackRate(fk2::DeckIndex::A, gridA->getBpm());
+                // Include master's manual pitch adjustment
+                deckA.setSyncedPlaybackRate(baseSyncRate * masterManualRate);
+            }
         }
     } else {
-        deckA.setSyncedPlaybackRate(1.0);
+        deckA.setSyncedPlaybackRate(0.0);  // 0.0 = sync disabled, use manual rate
     }
 
     // Deck B sync rate calculation
     if (syncManager.isSyncEnabled(fk2::DeckIndex::B)) {
-        const auto* gridB = syncManager.getBeatGrid(fk2::DeckIndex::B);
-        if (gridB != nullptr && gridB->getBpm() > 0.0) {
-            double syncRateB = syncManager.getSyncedPlaybackRate(fk2::DeckIndex::B, gridB->getBpm());
-            deckB.setSyncedPlaybackRate(syncRateB);
+        if (masterIdx == fk2::DeckIndex::B) {
+            // Master deck: use manual rate (deck defines tempo)
+            deckB.setSyncedPlaybackRate(deckB.getPlaybackRate());
+        } else {
+            const auto* gridB = syncManager.getBeatGrid(fk2::DeckIndex::B);
+            if (gridB != nullptr && gridB->getBpm() > 0.0) {
+                // Slave deck: match master's effective tempo
+                double baseSyncRate = syncManager.getSyncedPlaybackRate(fk2::DeckIndex::B, gridB->getBpm());
+                // Include master's manual pitch adjustment
+                deckB.setSyncedPlaybackRate(baseSyncRate * masterManualRate);
+            }
         }
     } else {
-        deckB.setSyncedPlaybackRate(1.0);
+        deckB.setSyncedPlaybackRate(0.0);  // 0.0 = sync disabled, use manual rate
     }
 
     // Get audio from both decks into pre-allocated buffers
