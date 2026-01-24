@@ -6,10 +6,12 @@
 #include "WaveformView.h"
 #include "TimeDisplay.h"
 #include "BPMDisplay.h"
+#include "SyncButton.h"
 #include "../audio/DeckAudioSource.h"
 #include "../audio/BpmDetector.h"
 #include "../audio/TrackMetadata.h"
 #include "../audio/BeatGrid.h"
+#include "../audio/SyncManager.h"
 
 // Forward declaration
 class AudioEngine;
@@ -77,6 +79,8 @@ private:
     void showFileChooser();
     bool isAcceptedAudioFormat(const juce::String& filename);
     void saveCurrentBeatGrid();  // Save beat grid to sidecar file
+    fk2::DeckIndex getDeckIndex() const;  // Convert DeckId to DeckIndex for sync
+    void handlePlay();  // Play with quantized launch support
 
     //==============================================================================
     DeckAudioSource* deckAudioSource;  // Not owned
@@ -107,6 +111,9 @@ private:
     std::unique_ptr<fk2::BeatGrid> beatGrid;
     juce::File currentFile;  // Track loaded file for re-analyze
     juce::TextButton resetBpmButton { "Reset" };
+
+    // Phase 5: Sync controls
+    SyncButton syncButton;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeckComponent)

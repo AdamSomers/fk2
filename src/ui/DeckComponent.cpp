@@ -10,19 +10,32 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
       waveformColour(id == DeckId::A ? juce::Colour(0xff00bfff) : juce::Colour(0xffff8c00))
 {
     jassert(deckAudioSource != nullptr);
-    juce::ignoreUnused(audioEngine);  // Reserved for future use (meter levels moved to MixerComponent)
+    jassert(audioEngine != nullptr);
 
-    // Wire transport controls to deck audio source (single play/pause toggle)
+    // Wire transport controls to deck audio source (with quantized launch support)
     transportControls.onPlayPause = [this]()
     {
         if (deckAudioSource->isPlaying())
             deckAudioSource->pause();
         else
-            deckAudioSource->play();
+            handlePlay();  // Use quantized launch when synced
         updatePlayingState();
     };
 
     addAndMakeVisible(transportControls);
+
+    // Wire sync button callbacks to SyncManager
+    syncButton.onSyncToggled = [this](bool enabled)
+    {
+        audioEngine->getSyncManager().setSyncEnabled(getDeckIndex(), enabled);
+    };
+
+    syncButton.onMasterClicked = [this]()
+    {
+        audioEngine->getSyncManager().setMasterDeck(getDeckIndex());
+    };
+
+    addAndMakeVisible(syncButton);
 
     // Wire pitch fader to deck audio source
     pitchFader.onRatioChanged = [this](double ratio)
@@ -167,6 +180,9 @@ void DeckComponent::loadTrack(const juce::File& file)
             metadata.firstBeatTime,
             metadata.downbeatPosition);
 
+        // Register beat grid with SyncManager for sync calculations
+        audioEngine->getSyncManager().setBeatGrid(getDeckIndex(), beatGrid.get());
+
         // Update pitch fader and BPM display with detected BPM
         double baseBPM = metadata.hasValidBpm() ? metadata.bpm : 120.0;
         pitchFader.setBaseBPM(baseBPM);
@@ -235,6 +251,9 @@ void DeckComponent::resetBeatGrid()
             metadata.firstBeatTime,
             metadata.downbeatPosition);
 
+        // Re-register beat grid with SyncManager
+        audioEngine->getSyncManager().setBeatGrid(getDeckIndex(), beatGrid.get());
+
         // Update UI
         double baseBPM = metadata.hasValidBpm() ? metadata.bpm : 120.0;
         pitchFader.setBaseBPM(baseBPM);
@@ -258,7 +277,7 @@ bool DeckComponent::keyPressed(const juce::KeyPress& key)
         }
         else
         {
-            deckAudioSource->play();
+            handlePlay();  // Use quantized launch when synced
         }
         updatePlayingState();
         return true;
@@ -332,11 +351,14 @@ void DeckComponent::resized()
 
     area.removeFromTop(gap);
 
-    // Transport row: play/pause button and reset button
+    // Transport row: sync button, play/pause button, and reset button
     auto transportRow = area.removeFromTop(transportHeight);
     constexpr int resetWidth = 55;
+    constexpr int syncWidth = 80;
     resetBpmButton.setBounds(transportRow.removeFromRight(resetWidth));
     transportRow.removeFromRight(gap);
+    syncButton.setBounds(transportRow.removeFromLeft(syncWidth));
+    transportRow.removeFromLeft(gap);
     transportControls.setBounds(transportRow);
 
     // Position pitch fader spanning both waveforms
@@ -412,7 +434,10 @@ void DeckComponent::timerCallback()
     // Update BPM display with current playback rate
     bpmDisplay.setPlaybackRate(rate);
 
-    // Note: Level meter updates moved to MixerComponent
+    // Update sync button state from SyncManager
+    auto& syncMgr = audioEngine->getSyncManager();
+    syncButton.setSyncEnabled(syncMgr.isSyncEnabled(getDeckIndex()));
+    syncButton.setIsMaster(syncMgr.getMasterDeck() == getDeckIndex());
 }
 
 void DeckComponent::updatePlayingState()
@@ -469,4 +494,40 @@ void DeckComponent::saveCurrentBeatGrid()
 
     // Save to sidecar
     metadata.saveToFile(sidecarPath);
+}
+
+//==============================================================================
+fk2::DeckIndex DeckComponent::getDeckIndex() const
+{
+    return (deckId == DeckId::A) ? fk2::DeckIndex::A : fk2::DeckIndex::B;
+}
+
+//==============================================================================
+void DeckComponent::handlePlay()
+{
+    auto& syncMgr = audioEngine->getSyncManager();
+    fk2::DeckIndex myIndex = getDeckIndex();
+
+    // If sync enabled and not master, do quantized launch
+    if (syncMgr.isSyncEnabled(myIndex) && syncMgr.getMasterDeck() != myIndex)
+    {
+        fk2::DeckIndex masterIdx = syncMgr.getMasterDeck();
+        if (masterIdx != fk2::DeckIndex::None)
+        {
+            // Seek to first downbeat of slave track for aligned playback
+            if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
+            {
+                int downbeatPos = beatGrid->getDownbeatPosition();
+                double slaveStartTime = beatGrid->getBeatTimeAt(downbeatPos);
+                deckAudioSource->setPosition(slaveStartTime);
+            }
+
+            // Play immediately - tempo sync handles BPM alignment
+            deckAudioSource->play();
+            return;
+        }
+    }
+
+    // Normal play (not synced or is master)
+    deckAudioSource->play();
 }
