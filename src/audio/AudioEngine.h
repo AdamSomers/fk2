@@ -52,9 +52,15 @@ public:
     //==============================================================================
     // Sample-accurate quantized launch (called from UI, processed in audio thread)
     // Sets up a pending launch that will trigger at the exact sample when master reaches targetBeat
-    void requestQuantizedLaunch(fk2::DeckIndex slaveDeck, double masterTargetBeatTime, double slaveStartPosition);
+    void requestQuantizedLaunch(fk2::DeckIndex slaveDeck, int64_t masterTriggerSample, int64_t slaveStartSample);
     void cancelQuantizedLaunch(fk2::DeckIndex deck);
     bool hasQuantizedLaunchPending(fk2::DeckIndex deck) const;
+
+    // Sample rate accessor for UI thread sample calculations
+    double getSampleRate() const { return currentSampleRate; }
+
+    // Sync master sample position when deck position changes externally
+    void syncMasterSamplePosition(fk2::DeckIndex deck);
 
     //==============================================================================
     // AudioSource interface - mixes both decks
@@ -94,14 +100,17 @@ private:
     // Sample-accurate quantized launch state (lock-free atomics for UI/audio thread communication)
     struct QuantizedLaunchState {
         std::atomic<bool> pending { false };
-        std::atomic<double> masterTargetBeatTime { 0.0 };
-        std::atomic<double> slaveStartPosition { 0.0 };
+        std::atomic<int64_t> masterTriggerSample { 0 };  // Sample position when master should trigger
+        std::atomic<int64_t> slaveStartSample { 0 };     // Sample position where slave should start
     };
     QuantizedLaunchState quantizedLaunchA;  // For launching deck A
     QuantizedLaunchState quantizedLaunchB;  // For launching deck B
 
     // Current sample rate for time<->sample conversion
     double currentSampleRate = 44100.0;
+
+    // Sample-based master position tracking (accumulated in audio callback)
+    std::atomic<int64_t> masterAccumulatedSamples_ { 0 };
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AudioEngine)
