@@ -67,6 +67,22 @@ public:
     void releaseResources() override;
     void getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill) override;
 
+    //==============================================================================
+    // Sub-buffer rendering for sample-accurate quantized launch
+    /**
+     * Render audio starting from sourcePositionSamples into output buffer at startSampleInBuffer.
+     * Used for sample-accurate quantized launch - renders slave audio starting mid-buffer.
+     *
+     * @param buffer The output buffer to write into
+     * @param startSampleInBuffer Where in the output buffer to start writing (0-based offset)
+     * @param numSamplesToRender Number of samples to render
+     * @param sourcePositionSamples Where in the source file to start reading (sample position)
+     */
+    void getNextAudioBlockFrom(juce::AudioBuffer<float>& buffer,
+                               int startSampleInBuffer,
+                               int numSamplesToRender,
+                               int64_t sourcePositionSamples);
+
 private:
     //==============================================================================
     juce::AudioFormatManager formatManager;

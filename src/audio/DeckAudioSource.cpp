@@ -218,3 +218,40 @@ void DeckAudioSource::getNextAudioBlock(const juce::AudioSourceChannelInfo& buff
     // Get audio from the resampling source (which wraps transport source)
     resampler->getNextAudioBlock(bufferToFill);
 }
+
+//==============================================================================
+void DeckAudioSource::getNextAudioBlockFrom(juce::AudioBuffer<float>& buffer,
+                                            int startSampleInBuffer,
+                                            int numSamplesToRender,
+                                            int64_t sourcePositionSamples)
+{
+    // CRITICAL: This runs on the audio thread - no allocation, no locks
+
+    auto* resampler = resamplingSource.get();
+    if (resampler == nullptr)
+    {
+        // No file loaded - clear the specified region
+        buffer.clear(startSampleInBuffer, numSamplesToRender);
+        return;
+    }
+
+    // Set position to the requested source sample
+    // Convert from samples to seconds for setPosition
+    double positionSeconds = static_cast<double>(sourcePositionSamples) / fileSampleRate;
+    transportSource.setPosition(positionSeconds);
+
+    // Apply current playback rate
+    double manualRate = playbackRate.load(std::memory_order_relaxed);
+    double syncRate = syncedPlaybackRate.load(std::memory_order_relaxed);
+    double effectiveRate = (syncRate > 0.0) ? syncRate : manualRate;
+    resampler->setResamplingRatio(effectiveRate);
+
+    // Create AudioSourceChannelInfo for the sub-buffer region
+    juce::AudioSourceChannelInfo info;
+    info.buffer = &buffer;
+    info.startSample = startSampleInBuffer;
+    info.numSamples = numSamplesToRender;
+
+    // Get audio from resampling source (transport will stream from new position)
+    resampler->getNextAudioBlock(info);
+}
