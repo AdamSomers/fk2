@@ -50,6 +50,22 @@ public:
     int getBeatIndexAtTime(double time) const;
 
     /**
+     * Get the sample position for a specific beat index.
+     * @param beatIndex The beat index (0 = first beat, negative allowed)
+     * @param sampleRate The sample rate for conversion
+     * @return Sample position as int64_t for sample-accurate timing
+     */
+    int64_t getBeatSampleAt(int beatIndex, double sampleRate) const;
+
+    /**
+     * Get the beat index at a given sample position.
+     * @param samplePosition The sample position
+     * @param sampleRate The sample rate for conversion
+     * @return The nearest beat index
+     */
+    int getBeatIndexAtSample(int64_t samplePosition, double sampleRate) const;
+
+    /**
      * Get all beat times within a time range (inclusive).
      * Efficient for rendering visible beat markers.
      */

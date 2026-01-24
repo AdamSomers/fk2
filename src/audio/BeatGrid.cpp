@@ -56,6 +56,19 @@ int BeatGrid::getBeatIndexAtTime(double time) const {
     return static_cast<int>(std::round((time - firstBeatTime_) / beatPeriod));
 }
 
+int64_t BeatGrid::getBeatSampleAt(int beatIndex, double sampleRate) const {
+    double beatTime = getBeatTimeAt(beatIndex);
+    return static_cast<int64_t>(beatTime * sampleRate);
+}
+
+int BeatGrid::getBeatIndexAtSample(int64_t samplePosition, double sampleRate) const {
+    if (sampleRate <= 0.0) {
+        return 0;
+    }
+    double time = static_cast<double>(samplePosition) / sampleRate;
+    return getBeatIndexAtTime(time);
+}
+
 std::vector<double> BeatGrid::getBeatsInRange(double startTime, double endTime) const {
     std::vector<double> beats;
 

@@ -102,6 +102,35 @@ public:
      */
     double getNextMasterBeat(double masterPosition) const;
 
+    // =========================================================================
+    // Sample-based methods for sample-accurate sync
+    // =========================================================================
+
+    /**
+     * Get sample position of next beat on master deck.
+     * @param masterSamplePosition Current master position in samples
+     * @param sampleRate The sample rate for calculations
+     * @return Sample position of next master beat
+     */
+    int64_t getNextMasterBeatSample(int64_t masterSamplePosition, double sampleRate) const;
+
+    /**
+     * Get quantized start sample for slave deck launch.
+     * Uses syncToDownbeat setting to determine beat vs downbeat quantization.
+     * @param masterSamplePosition Current master position in samples
+     * @param sampleRate The sample rate for calculations
+     * @return Sample position for quantized slave launch
+     */
+    int64_t getQuantizedStartSample(int64_t masterSamplePosition, double sampleRate) const;
+
+    /**
+     * Get sample position of next downbeat on master deck.
+     * @param masterSamplePosition Current master position in samples
+     * @param sampleRate The sample rate for calculations
+     * @return Sample position of next master downbeat
+     */
+    int64_t getNextMasterDownbeatSample(int64_t masterSamplePosition, double sampleRate) const;
+
 private:
 
     // All atomic for lock-free UI/audio thread access

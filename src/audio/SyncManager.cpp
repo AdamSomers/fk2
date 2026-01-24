@@ -239,4 +239,69 @@ double SyncManager::getNextMasterBeat(double masterPosition) const
     return grid->getBeatTimeAt(currentBeatIndex + 1);
 }
 
+// =========================================================================
+// Sample-based methods for sample-accurate sync
+// =========================================================================
+
+int64_t SyncManager::getNextMasterBeatSample(int64_t masterSamplePosition, double sampleRate) const
+{
+    DeckIndex master = getMasterDeck();
+    if (master == DeckIndex::None || sampleRate <= 0.0) {
+        return masterSamplePosition;
+    }
+
+    const BeatGrid* grid = getBeatGrid(master);
+    if (grid == nullptr || grid->getBpm() <= 0.0) {
+        return masterSamplePosition;
+    }
+
+    // Get current beat index from sample position
+    int currentBeatIndex = grid->getBeatIndexAtSample(masterSamplePosition, sampleRate);
+    // Return sample position of next beat
+    return grid->getBeatSampleAt(currentBeatIndex + 1, sampleRate);
+}
+
+int64_t SyncManager::getNextMasterDownbeatSample(int64_t masterSamplePosition, double sampleRate) const
+{
+    DeckIndex master = getMasterDeck();
+    if (master == DeckIndex::None || sampleRate <= 0.0) {
+        return masterSamplePosition;
+    }
+
+    const BeatGrid* grid = getBeatGrid(master);
+    if (grid == nullptr || grid->getBpm() <= 0.0) {
+        return masterSamplePosition;
+    }
+
+    // Convert sample position to time for beat index calculation
+    double masterTime = static_cast<double>(masterSamplePosition) / sampleRate;
+    int currentBeatIndex = grid->getBeatIndexAtTime(masterTime);
+
+    // Find next downbeat index (same logic as getNextMasterDownbeat)
+    int downbeatPosition = grid->getDownbeatPosition();
+    int beatsIntoBar = (currentBeatIndex - downbeatPosition) % 4;
+    if (beatsIntoBar < 0) {
+        beatsIntoBar += 4;
+    }
+
+    int beatsUntilDownbeat = (4 - beatsIntoBar) % 4;
+    if (beatsUntilDownbeat == 0) {
+        beatsUntilDownbeat = 4;  // If on downbeat, go to next one
+    }
+
+    int nextDownbeatIndex = currentBeatIndex + beatsUntilDownbeat;
+    return grid->getBeatSampleAt(nextDownbeatIndex, sampleRate);
+}
+
+int64_t SyncManager::getQuantizedStartSample(int64_t masterSamplePosition, double sampleRate) const
+{
+    // If syncToDownbeat is true, wait for next downbeat (more musical)
+    // If false (default), wait for next beat only (faster sync)
+    if (syncToDownbeat_.load(std::memory_order_relaxed)) {
+        return getNextMasterDownbeatSample(masterSamplePosition, sampleRate);
+    } else {
+        return getNextMasterBeatSample(masterSamplePosition, sampleRate);
+    }
+}
+
 } // namespace fk2
