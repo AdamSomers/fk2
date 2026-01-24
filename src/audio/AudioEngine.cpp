@@ -96,11 +96,16 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
     }
 
     // ============================================================
-    // SAMPLE-ACCURATE QUANTIZED LAUNCH
-    // Check if any pending launches should trigger within this buffer
-    // Uses sample-based position tracking for precise timing
+    // SAMPLE-ACCURATE QUANTIZED LAUNCH WITH SUB-BUFFER SPLITTING
+    // Check if any pending launches should trigger within this buffer.
+    // When trigger falls mid-buffer, pre-trigger portion is silence,
+    // post-trigger portion is slave audio from exact source position.
     // ============================================================
     fk2::DeckIndex masterIdx = syncManager.getMasterDeck();
+
+    // Flags to track if we rendered audio during launch (skip normal getNextAudioBlock)
+    bool deckALaunchedThisBuffer = false;
+    bool deckBLaunchedThisBuffer = false;
 
     // Get master sample position and accumulate samples for this buffer
     int64_t masterSamplePos = masterAccumulatedSamples_.load(std::memory_order_relaxed);
@@ -124,19 +129,33 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         // Check if target sample falls within this buffer
         if (masterSamplePos <= targetSample && targetSample < masterEndSample)
         {
-            // Beat falls within this buffer - launch slave
-            // Convert slave start sample to time for setPosition
-            double slaveStartTime = static_cast<double>(slaveStartSample) / currentSampleRate;
-            deckA.setPosition(slaveStartTime);
+            // SAMPLE-ACCURATE TRIGGER: Calculate exact offset within buffer
+            int offsetInBuffer = static_cast<int>((targetSample - masterSamplePos) / masterRate);
+
+            // Clamp to valid range (defensive)
+            offsetInBuffer = juce::jlimit(0, numSamples - 1, offsetInBuffer);
+
+            // Clear the pre-trigger portion of deck A's buffer (silence before launch)
+            bufferA.clear(0, offsetInBuffer);
+
+            // Render slave deck audio starting at the trigger offset
+            int samplesToRender = numSamples - offsetInBuffer;
+            deckA.getNextAudioBlockFrom(bufferA, offsetInBuffer, samplesToRender, slaveStartSample);
+
+            // Mark deck as playing (for isPlaying() queries)
             deckA.play();
+
+            deckALaunchedThisBuffer = true;
             quantizedLaunchA.pending.store(false, std::memory_order_relaxed);
         }
         else if (masterSamplePos >= targetSample)
         {
-            // Master already passed target - launch immediately with compensation
-            int64_t overshootSamples = masterSamplePos - targetSample;
-            double slaveStartTime = static_cast<double>(slaveStartSample + overshootSamples) / currentSampleRate;
-            deckA.setPosition(slaveStartTime);
+            // Master already passed target - launch immediately with sample-accurate compensation
+            int64_t overshootSamples = static_cast<int64_t>((masterSamplePos - targetSample) / masterRate);
+            int64_t compensatedStartSample = slaveStartSample + overshootSamples;
+
+            // Render full buffer from compensated position
+            deckA.setPosition(static_cast<double>(compensatedStartSample) / deckA.getFileSampleRate());
             deckA.play();
             quantizedLaunchA.pending.store(false, std::memory_order_relaxed);
         }
@@ -151,19 +170,33 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         // Check if target sample falls within this buffer
         if (masterSamplePos <= targetSample && targetSample < masterEndSample)
         {
-            // Beat falls within this buffer - launch slave
-            // Convert slave start sample to time for setPosition
-            double slaveStartTime = static_cast<double>(slaveStartSample) / currentSampleRate;
-            deckB.setPosition(slaveStartTime);
+            // SAMPLE-ACCURATE TRIGGER: Calculate exact offset within buffer
+            int offsetInBuffer = static_cast<int>((targetSample - masterSamplePos) / masterRate);
+
+            // Clamp to valid range (defensive)
+            offsetInBuffer = juce::jlimit(0, numSamples - 1, offsetInBuffer);
+
+            // Clear the pre-trigger portion of deck B's buffer (silence before launch)
+            bufferB.clear(0, offsetInBuffer);
+
+            // Render slave deck audio starting at the trigger offset
+            int samplesToRender = numSamples - offsetInBuffer;
+            deckB.getNextAudioBlockFrom(bufferB, offsetInBuffer, samplesToRender, slaveStartSample);
+
+            // Mark deck as playing (for isPlaying() queries)
             deckB.play();
+
+            deckBLaunchedThisBuffer = true;
             quantizedLaunchB.pending.store(false, std::memory_order_relaxed);
         }
         else if (masterSamplePos >= targetSample)
         {
-            // Master already passed target - launch immediately with compensation
-            int64_t overshootSamples = masterSamplePos - targetSample;
-            double slaveStartTime = static_cast<double>(slaveStartSample + overshootSamples) / currentSampleRate;
-            deckB.setPosition(slaveStartTime);
+            // Master already passed target - launch immediately with sample-accurate compensation
+            int64_t overshootSamples = static_cast<int64_t>((masterSamplePos - targetSample) / masterRate);
+            int64_t compensatedStartSample = slaveStartSample + overshootSamples;
+
+            // Render full buffer from compensated position
+            deckB.setPosition(static_cast<double>(compensatedStartSample) / deckB.getFileSampleRate());
             deckB.play();
             quantizedLaunchB.pending.store(false, std::memory_order_relaxed);
         }
@@ -221,11 +254,14 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
     }
 
     // Get audio from both decks into pre-allocated buffers
+    // Skip decks that were launched this buffer (audio already rendered by getNextAudioBlockFrom)
     juce::AudioSourceChannelInfo infoA(&bufferA, 0, numSamples);
     juce::AudioSourceChannelInfo infoB(&bufferB, 0, numSamples);
 
-    deckA.getNextAudioBlock(infoA);
-    deckB.getNextAudioBlock(infoB);
+    if (!deckALaunchedThisBuffer)
+        deckA.getNextAudioBlock(infoA);
+    if (!deckBLaunchedThisBuffer)
+        deckB.getNextAudioBlock(infoB);
 
     // Calculate per-deck levels BEFORE gain is applied (pre-fader metering)
     for (int ch = 0; ch < 2; ++ch)
