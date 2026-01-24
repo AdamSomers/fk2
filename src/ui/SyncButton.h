@@ -29,15 +29,21 @@ public:
     bool isSyncEnabled() const { return syncEnabled_; }
 
     // Callbacks for user interaction
-    std::function<void(bool)> onSyncToggled;  // Called when SYNC clicked, passes new state
-    std::function<void()> onMasterClicked;     // Called when M clicked
+    std::function<void(bool)> onSyncToggled;     // Called when SYNC clicked, passes new state
+    std::function<void()> onMasterClicked;       // Called when Master clicked
+    std::function<void(bool)> onSyncModeChanged; // Called when downbeat toggle changes
+
+    // Sync mode (beat vs downbeat) accessors
+    void setSyncToDownbeat(bool toDownbeat);
+    bool isSyncToDownbeat() const;
 
     // Component interface
     void resized() override;
 
 private:
     juce::TextButton syncToggle { "SYNC" };
-    juce::TextButton masterButton { "M" };
+    juce::TextButton masterButton { "Master" };
+    juce::ToggleButton downbeatToggle;
     bool syncEnabled_ = false;
     bool isMaster_ = false;
 

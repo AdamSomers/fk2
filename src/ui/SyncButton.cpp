@@ -21,6 +21,18 @@ SyncButton::SyncButton()
     };
     addAndMakeVisible(masterButton);
 
+    // Downbeat toggle (label "Bar" for compact display)
+    downbeatToggle.setButtonText("Bar");
+    downbeatToggle.setToggleState(false, juce::dontSendNotification);  // Default: beat sync (not downbeat)
+    downbeatToggle.onClick = [this]()
+    {
+        if (onSyncModeChanged)
+            onSyncModeChanged(downbeatToggle.getToggleState());
+    };
+    downbeatToggle.setColour(juce::ToggleButton::textColourId, juce::Colours::lightgrey);
+    downbeatToggle.setColour(juce::ToggleButton::tickColourId, juce::Colour(0xff00bfff));
+    addAndMakeVisible(downbeatToggle);
+
     // Initial styling (dark theme, Bitwig-inspired)
     syncToggle.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));
     syncToggle.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
@@ -77,15 +89,29 @@ void SyncButton::updateMasterButtonAppearance()
 }
 
 //==============================================================================
+void SyncButton::setSyncToDownbeat(bool toDownbeat)
+{
+    downbeatToggle.setToggleState(toDownbeat, juce::dontSendNotification);
+}
+
+bool SyncButton::isSyncToDownbeat() const
+{
+    return downbeatToggle.getToggleState();
+}
+
+//==============================================================================
 void SyncButton::resized()
 {
     auto area = getLocalBounds();
 
-    // Layout: SYNC button takes 65% width, 5% gap, M button takes remainder
-    int syncWidth = static_cast<int>(area.getWidth() * 0.65f);
-    int gapWidth = static_cast<int>(area.getWidth() * 0.05f);
+    // Layout: SYNC (45%) | gap (2px) | Master (30%) | gap (2px) | Bar toggle (remaining)
+    int syncWidth = static_cast<int>(area.getWidth() * 0.45f);
+    int masterWidth = static_cast<int>(area.getWidth() * 0.30f);
+    constexpr int gap = 2;
 
     syncToggle.setBounds(area.removeFromLeft(syncWidth));
-    area.removeFromLeft(gapWidth);
-    masterButton.setBounds(area);
+    area.removeFromLeft(gap);
+    masterButton.setBounds(area.removeFromLeft(masterWidth));
+    area.removeFromLeft(gap);
+    downbeatToggle.setBounds(area);  // Takes remaining ~23%
 }
