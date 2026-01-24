@@ -202,9 +202,41 @@ double SyncManager::getNextMasterDownbeat(double masterPosition) const
 
 double SyncManager::getQuantizedStartPosition(double masterPosition, int /*slaveStartBeatIndex*/) const
 {
-    // For now, simply return the next master downbeat
-    // slaveStartBeatIndex reserved for future beat-offset starts
-    return getNextMasterDownbeat(masterPosition);
+    // If syncToDownbeat is true, wait for next downbeat (more musical)
+    // If false (default), wait for next beat only (faster sync)
+    if (syncToDownbeat_.load(std::memory_order_relaxed)) {
+        return getNextMasterDownbeat(masterPosition);
+    } else {
+        return getNextMasterBeat(masterPosition);
+    }
+}
+
+void SyncManager::setSyncToDownbeat(bool toDownbeat)
+{
+    syncToDownbeat_.store(toDownbeat, std::memory_order_relaxed);
+}
+
+bool SyncManager::isSyncToDownbeat() const
+{
+    return syncToDownbeat_.load(std::memory_order_relaxed);
+}
+
+double SyncManager::getNextMasterBeat(double masterPosition) const
+{
+    DeckIndex master = getMasterDeck();
+    if (master == DeckIndex::None) {
+        return masterPosition;
+    }
+
+    const BeatGrid* grid = getBeatGrid(master);
+    if (grid == nullptr || grid->getBpm() <= 0.0) {
+        return masterPosition;
+    }
+
+    // Get current beat index using floor-based calculation
+    int currentBeatIndex = grid->getBeatIndexAtTime(masterPosition);
+    // Return time of next beat
+    return grid->getBeatTimeAt(currentBeatIndex + 1);
 }
 
 } // namespace fk2

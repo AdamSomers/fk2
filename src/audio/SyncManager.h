@@ -92,6 +92,16 @@ public:
      */
     const BeatGrid* getBeatGrid(DeckIndex deck) const;
 
+    // Sync launch quantization: beat (fast) vs downbeat (musical)
+    void setSyncToDownbeat(bool toDownbeat);
+    bool isSyncToDownbeat() const;
+
+    /**
+     * Get time of next beat on master deck (not necessarily downbeat).
+     * Used for beat-quantized launch timing (faster than downbeat).
+     */
+    double getNextMasterBeat(double masterPosition) const;
+
 private:
 
     // All atomic for lock-free UI/audio thread access
@@ -100,6 +110,7 @@ private:
     std::atomic<bool> syncEnabledB_;
     std::atomic<const BeatGrid*> beatGridA_;
     std::atomic<const BeatGrid*> beatGridB_;
+    std::atomic<bool> syncToDownbeat_ { false };  // Default: next beat (fast), true = downbeat (musical)
 };
 
 } // namespace fk2
