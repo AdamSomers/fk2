@@ -628,8 +628,18 @@ void DeckComponent::handlePlay()
                         slaveStartPos = deckAudioSource->getPosition();
                     }
 
+                    // Convert times to samples for sample-accurate launch
+                    // Use output sample rate (same rate audio callback uses for accumulation)
+                    double sampleRate = audioEngine->getSampleRate();
+                    int64_t triggerSample = static_cast<int64_t>(targetBeatTime * sampleRate);
+                    int64_t slaveStartSample = static_cast<int64_t>(slaveStartPos * sampleRate);
+
                     // Request sample-accurate quantized launch from audio engine
-                    audioEngine->requestQuantizedLaunch(myIndex, targetBeatTime, slaveStartPos);
+                    audioEngine->requestQuantizedLaunch(myIndex, triggerSample, slaveStartSample);
+
+                    // Sync master sample position to ensure accumulator is aligned
+                    audioEngine->syncMasterSamplePosition(masterIdx);
+
                     return;  // Don't play yet - audio thread will start playback
                 }
             }
