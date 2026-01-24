@@ -72,6 +72,9 @@ target_sources(Fk2
         src/audio/TrackMetadata.cpp
         src/audio/BeatGrid.h
         src/audio/BeatGrid.cpp
+        # Phase 5: Sync engine
+        src/audio/SyncManager.h
+        src/audio/SyncManager.cpp
 )
 
 # Compile definitions
