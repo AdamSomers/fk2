@@ -26,7 +26,7 @@ public:
     void setIsMaster(bool isMaster);
 
     // State getters
-    bool isSyncEnabled() const { return syncToggle.getToggleState(); }
+    bool isSyncEnabled() const { return syncEnabled_; }
 
     // Callbacks for user interaction
     std::function<void(bool)> onSyncToggled;  // Called when SYNC clicked, passes new state
@@ -36,8 +36,9 @@ public:
     void resized() override;
 
 private:
-    juce::ToggleButton syncToggle { "SYNC" };
+    juce::TextButton syncToggle { "SYNC" };
     juce::TextButton masterButton { "M" };
+    bool syncEnabled_ = false;
     bool isMaster_ = false;
 
     void updateMasterButtonAppearance();

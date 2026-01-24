@@ -3,13 +3,13 @@
 //==============================================================================
 SyncButton::SyncButton()
 {
-    // Configure sync toggle button
-    syncToggle.setClickingTogglesState(true);
+    // Configure sync toggle button (using TextButton to avoid checkbox truncation)
     syncToggle.onClick = [this]()
     {
+        syncEnabled_ = !syncEnabled_;
         updateSyncButtonAppearance();
         if (onSyncToggled)
-            onSyncToggled(syncToggle.getToggleState());
+            onSyncToggled(syncEnabled_);
     };
     addAndMakeVisible(syncToggle);
 
@@ -22,8 +22,8 @@ SyncButton::SyncButton()
     addAndMakeVisible(masterButton);
 
     // Initial styling (dark theme, Bitwig-inspired)
-    syncToggle.setColour(juce::ToggleButton::textColourId, juce::Colours::lightgrey);
-    syncToggle.setColour(juce::ToggleButton::tickColourId, juce::Colour(0xff00bfff));  // Blue when on
+    syncToggle.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));
+    syncToggle.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
 
     masterButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));
     masterButton.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
@@ -35,7 +35,7 @@ SyncButton::SyncButton()
 //==============================================================================
 void SyncButton::setSyncEnabled(bool enabled)
 {
-    syncToggle.setToggleState(enabled, juce::dontSendNotification);
+    syncEnabled_ = enabled;
     updateSyncButtonAppearance();
 }
 
@@ -49,13 +49,15 @@ void SyncButton::setIsMaster(bool isMaster)
 void SyncButton::updateSyncButtonAppearance()
 {
     // Blue tint when sync is enabled
-    if (syncToggle.getToggleState())
+    if (syncEnabled_)
     {
-        syncToggle.setColour(juce::ToggleButton::textColourId, juce::Colour(0xff00bfff));
+        syncToggle.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff00bfff));
+        syncToggle.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
     }
     else
     {
-        syncToggle.setColour(juce::ToggleButton::textColourId, juce::Colours::lightgrey);
+        syncToggle.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));
+        syncToggle.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
     }
 }
 
@@ -79,8 +81,8 @@ void SyncButton::resized()
 {
     auto area = getLocalBounds();
 
-    // Layout: SYNC button takes 60% width, 5% gap, M button takes remainder
-    int syncWidth = static_cast<int>(area.getWidth() * 0.60f);
+    // Layout: SYNC button takes 65% width, 5% gap, M button takes remainder
+    int syncWidth = static_cast<int>(area.getWidth() * 0.65f);
     int gapWidth = static_cast<int>(area.getWidth() * 0.05f);
 
     syncToggle.setBounds(area.removeFromLeft(syncWidth));
