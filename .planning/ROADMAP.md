@@ -17,6 +17,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 3: Waveform Visualization** - Waveform display with playhead and meters
 - [x] **Phase 4: Beat Detection + Grids** - BPM detection and editable beat grids
 - [x] **Phase 5: Sync Engine** - Phase-locked tempo sync between decks
+- [ ] **Phase 5.1: Refine Sync Features** - (INSERTED) Sync refinements discovered during Phase 5
 - [ ] **Phase 6: Session Management** - Cue points, sidecar files, session save/load
 - [ ] **Phase 7: MIDI + Stability** - MIDI learn and comprehensive error handling
 
@@ -107,6 +108,25 @@ Plans:
 - [x] 05-03-PLAN.md — SyncButton UI component, DeckComponent integration, quantized launch
 - [x] 05-04-PLAN.md — Human verification checkpoint
 
+### Phase 5.1: Refine Sync Features (INSERTED)
+**Goal**: Refine BPM display, rate slider UX, sync options, and beat grid alignment based on user feedback
+**Depends on**: Phase 5
+**Requirements**: BPM UI refactoring (Track vs Playback tempo), rate slider double-click reset, sync mode toggle, Master button clarity, improved first-beat detection
+**Success Criteria** (what must be TRUE):
+  1. User sees Track Tempo and Playback Tempo as separate values
+  2. User can double-click rate slider to reset to 0%
+  3. User can toggle between beat sync and downbeat sync modes
+  4. Master button clearly labeled "Master"
+  5. Beat grid aligns to first transient, not sample 0 for tracks with silence
+**Plans**: 5 plans in 2 waves
+
+Plans:
+- [ ] 05.1-01-PLAN.md — BPM UI refactoring for dual Track/Playback tempo display
+- [ ] 05.1-02-PLAN.md — Rate slider double-click reset, remove reset button
+- [ ] 05.1-03-PLAN.md — Master button text change, sync mode toggle
+- [ ] 05.1-04-PLAN.md — First-beat detection improvement (skip silence)
+- [ ] 05.1-05-PLAN.md — Human verification checkpoint
+
 ### Phase 6: Session Management
 **Goal**: User can save/load sessions and track metadata persists via sidecar files
 **Depends on**: Phase 5
@@ -144,7 +164,7 @@ Plans:
 ## Progress
 
 **Execution Order:**
-Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
+Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 5.1 -> 6 -> 7
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
@@ -153,9 +173,10 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7
 | 3. Waveform Visualization | 4/4 | Complete | 2026-01-23 |
 | 4. Beat Detection + Grids | 4/4 | Complete | 2026-01-23 |
 | 5. Sync Engine | 4/4 | Complete | 2026-01-23 |
+| 5.1 Refine Sync Features | 0/5 | Planned | - |
 | 6. Session Management | 0/TBD | Not started | - |
 | 7. MIDI + Stability | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-01-22*
-*Last updated: 2026-01-23 after Phase 5 execution complete*
+*Last updated: 2026-01-24 after Phase 5.1 planning complete*
