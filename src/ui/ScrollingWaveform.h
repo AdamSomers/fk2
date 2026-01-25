@@ -10,7 +10,7 @@
  *
  * Displays a zoomed waveform that scrolls past a fixed center playhead:
  * - Fixed center playhead (white vertical line)
- * - Mouse wheel zoom (2-30 seconds range)
+ * - Mouse wheel zoom (0.5-30 seconds range)
  *
  * Beat grid editing:
  * - Drag beat markers to shift grid offset
@@ -32,7 +32,7 @@ public:
     void setPosition(double seconds);
     void setTrackLength(double seconds);
 
-    // Zoom control (visible duration in seconds, clamped 2-30)
+    // Zoom control (visible duration in seconds, clamped 0.5-30)
     void setZoomLevel(double seconds);
     double getZoomLevel() const { return zoomLevel; }
 
@@ -75,7 +75,7 @@ private:
 
     double currentPosition = 0.0;    // Playhead position in seconds
     double trackLength = 0.0;        // Total track length in seconds
-    double zoomLevel = 10.0;         // Seconds visible in view (adjustable 2-30)
+    double zoomLevel = 10.0;         // Seconds visible in view (adjustable 0.5-30)
 
     juce::Colour waveformColour { juce::Colour(0xff00bfff) };  // Default: cyan
 
@@ -109,7 +109,7 @@ private:
     void timerCallback() override;
 
     // Zoom limits
-    static constexpr double minZoom = 2.0;
+    static constexpr double minZoom = 0.5;
     static constexpr double maxZoom = 30.0;
 
     // Hit zone for beat markers (pixels)
