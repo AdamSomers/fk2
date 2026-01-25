@@ -318,18 +318,6 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
     if (!deckBLaunchedThisBuffer)
         deckB.getNextAudioBlock(infoB);
 
-    // Calculate per-deck levels BEFORE gain is applied (pre-fader metering)
-    for (int ch = 0; ch < 2; ++ch)
-    {
-        const float peakA = bufferA.getMagnitude(ch, 0, numSamples);
-        const float rmsA = bufferA.getRMSLevel(ch, 0, numSamples);
-        meterLevels.deckA[ch].update(peakA, rmsA);
-
-        const float peakB = bufferB.getMagnitude(ch, 0, numSamples);
-        const float rmsB = bufferB.getRMSLevel(ch, 0, numSamples);
-        meterLevels.deckB[ch].update(peakB, rmsB);
-    }
-
     // Read atomic parameters (lock-free)
     const float volA = mixParams.getVolumeA();
     const float volB = mixParams.getVolumeB();
@@ -350,6 +338,19 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
     bufferB.applyGainRamp(0, numSamples, prevGainB, gainB);
     prevGainA = gainA;
     prevGainB = gainB;
+
+    // Calculate per-deck levels AFTER gain is applied (post-fader metering)
+    // Note: This is post-volume-fader but pre-crossfader, showing deck contribution to mix
+    for (int ch = 0; ch < 2; ++ch)
+    {
+        const float peakA = bufferA.getMagnitude(ch, 0, numSamples);
+        const float rmsA = bufferA.getRMSLevel(ch, 0, numSamples);
+        meterLevels.deckA[ch].update(peakA, rmsA);
+
+        const float peakB = bufferB.getMagnitude(ch, 0, numSamples);
+        const float rmsB = bufferB.getRMSLevel(ch, 0, numSamples);
+        meterLevels.deckB[ch].update(peakB, rmsB);
+    }
 
     // Mix into output buffer
     auto* output = bufferToFill.buffer;

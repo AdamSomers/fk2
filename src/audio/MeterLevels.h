@@ -71,8 +71,8 @@ struct ChannelLevels
  * MeterLevels - Complete metering state for dual-deck mixer
  *
  * Provides stereo level storage for:
- * - Deck A (pre-fader levels)
- * - Deck B (pre-fader levels)
+ * - Deck A (post-fader levels)
+ * - Deck B (post-fader levels)
  * - Master output (post-mix levels)
  * - Clip detection flag
  *
@@ -81,7 +81,7 @@ struct ChannelLevels
 struct MeterLevels
 {
     //--------------------------------------------------------------------------
-    // Per-deck levels (pre-fader, shows deck output before volume/crossfader)
+    // Per-deck levels (post-fader, shows deck output after volume fader applied)
     ChannelLevels deckA[2];  // [0]=L, [1]=R
     ChannelLevels deckB[2];  // [0]=L, [1]=R
 
