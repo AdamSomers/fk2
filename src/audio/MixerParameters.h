@@ -12,9 +12,9 @@
 struct MixerParameters
 {
     //==============================================================================
-    // Per-deck volume (0.0 to 1.0, default 1.0 = unity/0dB)
-    std::atomic<float> volumeA { 1.0f };
-    std::atomic<float> volumeB { 1.0f };
+    // Per-deck volume (0.0 to 1.0, default 0.501 = -6dB for headroom)
+    std::atomic<float> volumeA { 0.501f };
+    std::atomic<float> volumeB { 0.501f };
 
     //==============================================================================
     // Per-deck mute (true = muted)
