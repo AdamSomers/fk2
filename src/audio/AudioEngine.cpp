@@ -326,9 +326,11 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
     const float xfade = mixParams.getCrossfader();
 
     // Calculate effective gains with crossfader
-    // Linear curve: xfade -1.0 = A full/B silent, 0.0 = both full, +1.0 = A silent/B full
-    const float xfadeGainA = (xfade <= 0.0f) ? 1.0f : (1.0f - xfade);
-    const float xfadeGainB = (xfade >= 0.0f) ? 1.0f : (1.0f + xfade);
+    // Constant power curve: -3dB per channel at center, sums to 0dB
+    // theta maps xfade [-1,+1] to [0, pi/2]
+    const float theta = (xfade + 1.0f) * 0.25f * juce::MathConstants<float>::pi;
+    const float xfadeGainA = std::cos(theta);
+    const float xfadeGainB = std::sin(theta);
 
     const float gainA = muteA ? 0.0f : (volA * xfadeGainA);
     const float gainB = muteB ? 0.0f : (volB * xfadeGainB);
