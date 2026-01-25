@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 Phase: 5.2 of 7 (Sample-Accurate Sync)
 Plan: 3 of 3 in current phase
 Status: Phase complete
-Last activity: 2026-01-24 - Completed quick task 002: scrolling waveform zoom range
+Last activity: 2026-01-24 - Completed quick task 003: deck level meters post-fader and default
 
 Progress: [███████████████████░] 93% (27/29 plans)
 
@@ -62,7 +62,8 @@ Recent decisions affecting current work:
 - dB display shows -inf for values below -60dB threshold
 - DeckId enum for deck identity rather than string labels
 - 40%/20%/40% layout proportions for deck/mixer/deck
-- Pre-fader metering: deck levels measured before volume/crossfader applied
+- Post-fader metering: deck levels measured after volume fader applied (before crossfader)
+- Default volume fader position -6dB (0.501 linear gain) for headroom
 - Compare-and-swap for peak accumulation between UI reads
 - consumePeak() provides atomic read-and-reset for peak hold display
 - Shared AudioThumbnail reference between overview and scrolling views
@@ -151,3 +152,4 @@ Next: Phase 6 - Session Management
 |----|------|------|---------|
 | 001 | UI Sizing Fixes | 2026-01-24 | Window height 700->600, SYNC button truncation fixed |
 | 002 | Scrolling Waveform Zoom Range | 2026-01-24 | Extended zoom range from 2-30s to 0.5-30s for finer beat alignment |
+| 003 | Deck Level Meters Post-Fader | 2026-01-24 | Post-fader metering, -6dB default fader position |
