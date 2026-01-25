@@ -68,7 +68,7 @@ Recent decisions affecting current work:
 - Shared AudioThumbnail reference between overview and scrolling views
 - 30ms timer for smooth waveform region box sync
 - CDJ-style fixed center playhead in scrolling view
-- Zoom range 2-30 seconds for scrolling view
+- Zoom range 0.5-30 seconds for scrolling view
 - Peak hold ~3 seconds (90 frames at 30Hz timer)
 - Remaining time adjusts for playback rate (visual countdown speed)
 - Elapsed time is rate-independent (actual file position)
@@ -150,3 +150,4 @@ Next: Phase 6 - Session Management
 | ID | Name | Date | Summary |
 |----|------|------|---------|
 | 001 | UI Sizing Fixes | 2026-01-24 | Window height 700->600, SYNC button truncation fixed |
+| 002 | Scrolling Waveform Zoom Range | 2026-01-24 | Extended zoom range from 2-30s to 0.5-30s for finer beat alignment |
