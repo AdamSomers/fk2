@@ -20,26 +20,11 @@ PitchFader::PitchFader()
     pitchSlider.setColour(juce::Slider::thumbColourId, juce::Colour(0xff6a6a6a));
     addAndMakeVisible(pitchSlider);
 
-    // Configure BPM display label
-    bpmLabel.setJustificationType(juce::Justification::centred);
-    bpmLabel.setColour(juce::Label::textColourId, juce::Colours::lightgrey);
-    bpmLabel.setFont(juce::FontOptions(12.0f));
-    addAndMakeVisible(bpmLabel);
-
-    // Initialize display
-    updateBPMDisplay();
-
     // Enable modifier key tracking
     setWantsKeyboardFocus(true);
 }
 
 //==============================================================================
-void PitchFader::setBaseBPM(double bpm)
-{
-    baseBPM = bpm;
-    updateBPMDisplay();
-}
-
 double PitchFader::getCurrentRatio() const
 {
     double percentage = pitchSlider.getValue();
@@ -51,8 +36,6 @@ void PitchFader::setPercentage(double percentage, bool notify)
     // Clamp to valid range
     percentage = juce::jlimit(-50.0, 50.0, percentage);
     pitchSlider.setValue(percentage, notify ? juce::sendNotificationAsync : juce::dontSendNotification);
-    if (!notify)
-        updateBPMDisplay();  // Still update the display
 }
 
 //==============================================================================
@@ -60,10 +43,7 @@ void PitchFader::resized()
 {
     auto area = getLocalBounds();
 
-    // BPM label at bottom
-    bpmLabel.setBounds(area.removeFromBottom(35));
-
-    // Slider takes remaining space (no more reset button)
+    // Slider takes full space
     pitchSlider.setBounds(area.reduced(5, 5));
 }
 
@@ -72,8 +52,6 @@ void PitchFader::sliderValueChanged(juce::Slider* slider)
 {
     if (slider == &pitchSlider)
     {
-        updateBPMDisplay();
-
         // Notify listener with ratio (not percentage)
         if (onRatioChanged)
         {
@@ -95,17 +73,4 @@ void PitchFader::modifierKeysChanged(const juce::ModifierKeys& modifiers)
     {
         pitchSlider.setRange(-50.0, 50.0, 0.1);
     }
-}
-
-//==============================================================================
-void PitchFader::updateBPMDisplay()
-{
-    double percentage = pitchSlider.getValue();
-    double ratio = 1.0 + (percentage / 100.0);
-    double currentBPM = baseBPM * ratio;
-
-    // Format: "144.5 BPM\n(+3.2%)" with sign on percentage
-    juce::String sign = percentage >= 0 ? "+" : "";
-    juce::String text = juce::String(currentBPM, 1) + " BPM\n(" + sign + juce::String(percentage, 1) + "%)";
-    bpmLabel.setText(text, juce::dontSendNotification);
 }

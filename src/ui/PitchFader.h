@@ -5,9 +5,9 @@
 
 //==============================================================================
 /**
- * PitchFader - Vertical pitch slider with BPM display
+ * PitchFader - Vertical pitch slider
  *
- * Provides +/- 50% pitch range with double-click reset and BPM display.
+ * Provides +/- 50% pitch range with double-click reset.
  * Hold Shift for fine pitch control (0.01% steps).
  */
 class PitchFader : public juce::Component,
@@ -23,9 +23,6 @@ public:
     std::function<void(double)> onRatioChanged;
 
     //==============================================================================
-    // Set base BPM for display calculation
-    void setBaseBPM(double bpm);
-
     // Get current playback ratio (1.0 + percentage/100)
     double getCurrentRatio() const;
 
@@ -45,13 +42,7 @@ public:
 
 private:
     //==============================================================================
-    void updateBPMDisplay();
-
-    //==============================================================================
     juce::Slider pitchSlider;
-    juce::Label bpmLabel;
-
-    double baseBPM = 120.0;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(PitchFader)
