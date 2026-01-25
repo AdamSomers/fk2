@@ -172,12 +172,11 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         else if (masterSamplePos >= targetSample)
         {
             // Master already passed target - launch immediately with sample-accurate compensation
-            // overshootSamples is in output sample rate units (masterSamplePos and targetSample are)
-            // Use rounding throughout to minimize cumulative sample error
-            int64_t overshootOutputSamples = static_cast<int64_t>(std::round((masterSamplePos - targetSample) / masterRate));
-            // Convert overshoot to file sample rate: overshoot_file = overshoot_output * (fileSampleRate / outputSampleRate)
-            // slaveStartSample is already in file sample rate (from DeckComponent::handlePlay)
-            int64_t overshootFileSamples = static_cast<int64_t>(std::round(overshootOutputSamples * deckA.getFileSampleRate() / currentSampleRate));
+            // masterSamplePos and targetSample are both in master-track-time samples at output sample rate
+            // The overshoot in track time (seconds) is: (masterSamplePos - targetSample) / currentSampleRate
+            // Convert to slave file samples by multiplying by slave's file sample rate
+            double overshootTimeSeconds = static_cast<double>(masterSamplePos - targetSample) / currentSampleRate;
+            int64_t overshootFileSamples = static_cast<int64_t>(std::round(overshootTimeSeconds * deckA.getFileSampleRate()));
             int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
 
             // Seek and flush resampler to avoid stale buffer data causing phase offset
@@ -219,12 +218,11 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         else if (masterSamplePos >= targetSample)
         {
             // Master already passed target - launch immediately with sample-accurate compensation
-            // overshootSamples is in output sample rate units (masterSamplePos and targetSample are)
-            // Use rounding throughout to minimize cumulative sample error
-            int64_t overshootOutputSamples = static_cast<int64_t>(std::round((masterSamplePos - targetSample) / masterRate));
-            // Convert overshoot to file sample rate: overshoot_file = overshoot_output * (fileSampleRate / outputSampleRate)
-            // slaveStartSample is already in file sample rate (from DeckComponent::handlePlay)
-            int64_t overshootFileSamples = static_cast<int64_t>(std::round(overshootOutputSamples * deckB.getFileSampleRate() / currentSampleRate));
+            // masterSamplePos and targetSample are both in master-track-time samples at output sample rate
+            // The overshoot in track time (seconds) is: (masterSamplePos - targetSample) / currentSampleRate
+            // Convert to slave file samples by multiplying by slave's file sample rate
+            double overshootTimeSeconds = static_cast<double>(masterSamplePos - targetSample) / currentSampleRate;
+            int64_t overshootFileSamples = static_cast<int64_t>(std::round(overshootTimeSeconds * deckB.getFileSampleRate()));
             int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
 
             // Seek and flush resampler to avoid stale buffer data causing phase offset
