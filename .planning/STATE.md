@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 ## Current Position
 
 Phase: 5.2 of 7 (Sample-Accurate Sync)
-Plan: 2 of 2 in current phase
+Plan: 3 of 3 in current phase
 Status: Phase complete
-Last activity: 2026-01-24 - Completed 05.2-02-PLAN.md
+Last activity: 2026-01-24 - Completed 05.2-03-PLAN.md (human verification)
 
-Progress: [██████████████████░░] 90% (26/29 plans)
+Progress: [███████████████████░] 93% (27/29 plans)
 
 ## Performance Metrics
 
@@ -33,11 +33,11 @@ Progress: [██████████████████░░] 90% (26
 | 04-beat-detection-grids | 4 | ~27min | ~7min |
 | 05-sync-engine | 4 | ~17min | ~4min |
 | 05.1-refine-sync-features | 5 | ~60min | ~12min |
-| 05.2-sample-accurate-sync | 2 | 6min | 3min |
+| 05.2-sample-accurate-sync | 3 | ~51min | ~17min |
 
 **Recent Trend:**
-- Last 5 plans: 3min, 4min, ~45min, 3min, 3min
-- Note: Phase 5.2 completed quickly (2 focused plans)
+- Last 5 plans: ~45min, 3min, 3min, ~45min (verification w/ bug fixes)
+- Note: Phase 5.2 verification required iterative bug fixing (~45min)
 
 *Updated after each plan completion*
 
@@ -121,6 +121,9 @@ Recent decisions affecting current work:
 - Sub-buffer rendering: getNextAudioBlockFrom() for mid-buffer audio start
 - Buffer splitting: silence before offset, audio after offset for sample-accurate launch
 - resetMasterSamplePosition() for sync on seeks/loads/master changes
+- File sample rate (not output rate) for slave source position conversion
+- std::round() for all sample conversions to minimize truncation errors
+- UI thread pre-seek to prime BufferingAudioSource cache before audio callback trigger
 
 ### Pending Todos
 
@@ -128,18 +131,19 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-None - Phase 5.2 complete. Sample-accurate sync eliminates buffer-boundary jitter.
+None - Phase 5.2 complete and verified. Sample-accurate sync eliminates audible phasing/flamming.
 
 ### Roadmap Evolution
 
 - Phase 5.1 inserted after Phase 5: Refine Sync Features (INSERTED) - sync refinements discovered during Phase 5 work
-- Phase 5.2 inserted after Phase 5.1: Sample-Accurate Sync (COMPLETE) - sub-buffer triggering eliminates ~5ms jitter
+- Phase 5.2 inserted after Phase 5.1: Sample-Accurate Sync (VERIFIED COMPLETE) - sub-buffer triggering eliminates phasing artifacts
 
 ## Session Continuity
 
 Last session: 2026-01-24
-Stopped at: Completed 05.2-02-PLAN.md (Sub-buffer sample-accurate triggering)
+Stopped at: Completed 05.2-03-PLAN.md (Human verification - Phase 5.2 complete)
 Resume file: None
+Next: Phase 6 - Session Management
 
 ## Quick Tasks Completed
 
