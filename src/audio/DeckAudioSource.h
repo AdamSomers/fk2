@@ -33,6 +33,7 @@ public:
     //==============================================================================
     // Position control
     void setPosition(double seconds);
+    void setPositionAndFlush(double seconds);  // Seek and flush resampler (for sync launch)
     double getPosition() const;
     double getLength() const;
     bool isPlaying() const;

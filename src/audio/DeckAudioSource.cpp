@@ -113,6 +113,16 @@ void DeckAudioSource::setPosition(double seconds)
     transportSource.setPosition(seconds);
 }
 
+void DeckAudioSource::setPositionAndFlush(double seconds)
+{
+    transportSource.setPosition(seconds);
+
+    // Flush resampler buffers after seek to avoid phase offset
+    // Used by sync launch to ensure clean start from new position
+    if (resamplingSource != nullptr)
+        resamplingSource->flushBuffers();
+}
+
 double DeckAudioSource::getPosition() const
 {
     return transportSource.getCurrentPosition();
@@ -239,6 +249,13 @@ void DeckAudioSource::getNextAudioBlockFrom(juce::AudioBuffer<float>& buffer,
     // Convert from samples to seconds for setPosition
     double positionSeconds = static_cast<double>(sourcePositionSamples) / fileSampleRate;
     transportSource.setPosition(positionSeconds);
+
+    // CRITICAL: Flush resampler buffers after seek to avoid phase offset
+    // The ResamplingAudioSource maintains internal buffers and state (bufferPos,
+    // sampsInBuffer, subSampleOffset). After a seek, these contain stale data
+    // from the old position. Without flushing, the first samples output would
+    // be from the old position, causing phase/comb filtering with synced decks.
+    resampler->flushBuffers();
 
     // Apply current playback rate
     double manualRate = playbackRate.load(std::memory_order_relaxed);

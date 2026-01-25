@@ -174,8 +174,8 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
             int64_t overshootFileSamples = static_cast<int64_t>(overshootOutputSamples * deckA.getFileSampleRate() / currentSampleRate);
             int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
 
-            // Render full buffer from compensated position
-            deckA.setPosition(static_cast<double>(compensatedStartSample) / deckA.getFileSampleRate());
+            // Seek and flush resampler to avoid stale buffer data causing phase offset
+            deckA.setPositionAndFlush(static_cast<double>(compensatedStartSample) / deckA.getFileSampleRate());
             deckA.play();
             quantizedLaunchA.pending.store(false, std::memory_order_relaxed);
         }
@@ -219,8 +219,8 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
             int64_t overshootFileSamples = static_cast<int64_t>(overshootOutputSamples * deckB.getFileSampleRate() / currentSampleRate);
             int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
 
-            // Render full buffer from compensated position
-            deckB.setPosition(static_cast<double>(compensatedStartSample) / deckB.getFileSampleRate());
+            // Seek and flush resampler to avoid stale buffer data causing phase offset
+            deckB.setPositionAndFlush(static_cast<double>(compensatedStartSample) / deckB.getFileSampleRate());
             deckB.play();
             quantizedLaunchB.pending.store(false, std::memory_order_relaxed);
         }

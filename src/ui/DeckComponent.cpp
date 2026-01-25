@@ -626,15 +626,24 @@ void DeckComponent::handlePlay()
                         targetBeatTime = nextBeatTime;  // Use next beat as normal
                     }
 
-                    // Calculate slave's next beat from current position using floor
+                    // Calculate slave's start position to match master's beat
+                    // For phase-accurate sync, the slave should start at the same beat
+                    // number as the master (not at the slave's own next beat from its
+                    // current stopped position).
                     double slaveStartPos;
                     if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
                     {
-                        double slavePos = deckAudioSource->getPosition();
-                        double slaveBeatPeriod = 60.0 / beatGrid->getBpm();
-                        double slaveRelativePos = slavePos - beatGrid->getFirstBeatTime();
-                        int slaveCurrentBeat = static_cast<int>(std::floor(slaveRelativePos / slaveBeatPeriod));
-                        slaveStartPos = beatGrid->getBeatTimeAt(slaveCurrentBeat + 1);
+                        // Calculate which beat number the master will be at
+                        double masterRelativePos = targetBeatTime - masterGrid->getFirstBeatTime();
+                        int masterTargetBeat = static_cast<int>(std::round(masterRelativePos / beatPeriod));
+
+                        // Start slave at the same beat number in its track
+                        // This ensures phase alignment for identical or beat-grid-aligned files
+                        slaveStartPos = beatGrid->getBeatTimeAt(masterTargetBeat);
+
+                        // Clamp to valid range (don't start before track start or after end)
+                        double trackLength = deckAudioSource->getLength();
+                        slaveStartPos = juce::jlimit(0.0, trackLength, slaveStartPos);
                     }
                     else
                     {
