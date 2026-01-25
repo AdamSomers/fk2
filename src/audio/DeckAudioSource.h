@@ -34,6 +34,7 @@ public:
     // Position control
     void setPosition(double seconds);
     void setPositionAndFlush(double seconds);  // Seek and flush resampler (for sync launch)
+    void setPositionForLaunch(double seconds); // Seek only (for pre-seek before quantized launch)
     double getPosition() const;
     double getLength() const;
     bool isPlaying() const;
@@ -83,6 +84,19 @@ public:
                                int startSampleInBuffer,
                                int numSamplesToRender,
                                int64_t sourcePositionSamples);
+
+    /**
+     * Render audio from CURRENT position into output buffer at startSampleInBuffer.
+     * Used when slave was pre-seeked from UI thread - avoids audio thread seek which causes
+     * BufferingAudioSource cache miss and phase offset.
+     *
+     * @param buffer The output buffer to write into
+     * @param startSampleInBuffer Where in the output buffer to start writing (0-based offset)
+     * @param numSamplesToRender Number of samples to render
+     */
+    void getNextAudioBlockFromCurrentPosition(juce::AudioBuffer<float>& buffer,
+                                              int startSampleInBuffer,
+                                              int numSamplesToRender);
 
 private:
     //==============================================================================

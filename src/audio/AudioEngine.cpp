@@ -45,11 +45,12 @@ void AudioEngine::releaseResources()
 }
 
 //==============================================================================
-void AudioEngine::requestQuantizedLaunch(fk2::DeckIndex slaveDeck, int64_t masterTriggerSample, int64_t slaveStartSample)
+void AudioEngine::requestQuantizedLaunch(fk2::DeckIndex slaveDeck, int64_t masterTriggerSample, int64_t slaveStartSample, bool slavePreSeeked)
 {
     auto& state = (slaveDeck == fk2::DeckIndex::A) ? quantizedLaunchA : quantizedLaunchB;
     state.masterTriggerSample.store(masterTriggerSample, std::memory_order_relaxed);
     state.slaveStartSample.store(slaveStartSample, std::memory_order_relaxed);
+    state.slavePreSeeked.store(slavePreSeeked, std::memory_order_relaxed);
     state.pending.store(true, std::memory_order_release);  // Release ensures other stores are visible
 }
 
@@ -145,6 +146,7 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
     {
         int64_t targetSample = quantizedLaunchA.masterTriggerSample.load(std::memory_order_relaxed);
         int64_t slaveStartSample = quantizedLaunchA.slaveStartSample.load(std::memory_order_relaxed);
+        bool preSeeked = quantizedLaunchA.slavePreSeeked.load(std::memory_order_relaxed);
 
         // Check if target sample falls within this buffer
         if (masterSamplePos <= targetSample && targetSample < masterEndSample)
@@ -161,7 +163,17 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
 
             // Render slave deck audio starting at the trigger offset
             int samplesToRender = numSamples - offsetInBuffer;
-            deckA.getNextAudioBlockFrom(bufferA, offsetInBuffer, samplesToRender, slaveStartSample);
+            if (preSeeked)
+            {
+                // Slave was pre-seeked from UI thread - render from current position
+                // This avoids BufferingAudioSource cache miss that causes phase offset
+                deckA.getNextAudioBlockFromCurrentPosition(bufferA, offsetInBuffer, samplesToRender);
+            }
+            else
+            {
+                // Legacy path: seek on audio thread (may cause phase offset)
+                deckA.getNextAudioBlockFrom(bufferA, offsetInBuffer, samplesToRender, slaveStartSample);
+            }
 
             // Mark deck as playing (for isPlaying() queries)
             deckA.play();
@@ -180,6 +192,7 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
             int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
 
             // Seek and flush resampler to avoid stale buffer data causing phase offset
+            // Note: "already passed" case MUST seek since we need to compensate for overshoot
             deckA.setPositionAndFlush(static_cast<double>(compensatedStartSample) / deckA.getFileSampleRate());
             deckA.play();
             quantizedLaunchA.pending.store(false, std::memory_order_relaxed);
@@ -191,6 +204,7 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
     {
         int64_t targetSample = quantizedLaunchB.masterTriggerSample.load(std::memory_order_relaxed);
         int64_t slaveStartSample = quantizedLaunchB.slaveStartSample.load(std::memory_order_relaxed);
+        bool preSeeked = quantizedLaunchB.slavePreSeeked.load(std::memory_order_relaxed);
 
         // Check if target sample falls within this buffer
         if (masterSamplePos <= targetSample && targetSample < masterEndSample)
@@ -207,7 +221,17 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
 
             // Render slave deck audio starting at the trigger offset
             int samplesToRender = numSamples - offsetInBuffer;
-            deckB.getNextAudioBlockFrom(bufferB, offsetInBuffer, samplesToRender, slaveStartSample);
+            if (preSeeked)
+            {
+                // Slave was pre-seeked from UI thread - render from current position
+                // This avoids BufferingAudioSource cache miss that causes phase offset
+                deckB.getNextAudioBlockFromCurrentPosition(bufferB, offsetInBuffer, samplesToRender);
+            }
+            else
+            {
+                // Legacy path: seek on audio thread (may cause phase offset)
+                deckB.getNextAudioBlockFrom(bufferB, offsetInBuffer, samplesToRender, slaveStartSample);
+            }
 
             // Mark deck as playing (for isPlaying() queries)
             deckB.play();
@@ -226,6 +250,7 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
             int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
 
             // Seek and flush resampler to avoid stale buffer data causing phase offset
+            // Note: "already passed" case MUST seek since we need to compensate for overshoot
             deckB.setPositionAndFlush(static_cast<double>(compensatedStartSample) / deckB.getFileSampleRate());
             deckB.play();
             quantizedLaunchB.pending.store(false, std::memory_order_relaxed);

@@ -123,6 +123,16 @@ void DeckAudioSource::setPositionAndFlush(double seconds)
         resamplingSource->flushBuffers();
 }
 
+void DeckAudioSource::setPositionForLaunch(double seconds)
+{
+    // Seek transport WITHOUT flushing outer resampler
+    // Used for pre-seeking from UI thread before quantized launch.
+    // The outer resampler flush happens on the audio thread when the launch triggers.
+    // This allows BufferingAudioSource time to fill while we wait for the beat.
+    // Note: transportSource.setPosition() internally flushes its own resampler.
+    transportSource.setPosition(seconds);
+}
+
 double DeckAudioSource::getPosition() const
 {
     return transportSource.getCurrentPosition();
@@ -270,5 +280,52 @@ void DeckAudioSource::getNextAudioBlockFrom(juce::AudioBuffer<float>& buffer,
     info.numSamples = numSamplesToRender;
 
     // Get audio from resampling source (transport will stream from new position)
+    resampler->getNextAudioBlock(info);
+}
+
+//==============================================================================
+void DeckAudioSource::getNextAudioBlockFromCurrentPosition(juce::AudioBuffer<float>& buffer,
+                                                           int startSampleInBuffer,
+                                                           int numSamplesToRender)
+{
+    // CRITICAL: This runs on the audio thread - no allocation, no locks
+    //
+    // This method is used when the slave deck was PRE-SEEKED from the UI thread.
+    // The transport was seeked but NOT started, and the outer resampler was NOT flushed.
+    // This allows the BufferingAudioSource time to fill its buffer asynchronously.
+    //
+    // Now we:
+    // 1. Start the transport (so it returns real audio, not silence)
+    // 2. Flush the outer resampler (so it doesn't have stale data)
+    // 3. Render audio from the seeked position
+
+    auto* resampler = resamplingSource.get();
+    if (resampler == nullptr)
+    {
+        // No file loaded - clear the specified region
+        buffer.clear(startSampleInBuffer, numSamplesToRender);
+        return;
+    }
+
+    // Start the transport BEFORE flushing resampler
+    // This ensures the resampler will fill with real audio, not silence
+    transportSource.start();
+
+    // Flush resampler buffers to clear any stale data from stopped state
+    resampler->flushBuffers();
+
+    // Apply current playback rate
+    double manualRate = playbackRate.load(std::memory_order_relaxed);
+    double syncRate = syncedPlaybackRate.load(std::memory_order_relaxed);
+    double effectiveRate = (syncRate > 0.0) ? syncRate : manualRate;
+    resampler->setResamplingRatio(effectiveRate);
+
+    // Create AudioSourceChannelInfo for the sub-buffer region
+    juce::AudioSourceChannelInfo info;
+    info.buffer = &buffer;
+    info.startSample = startSampleInBuffer;
+    info.numSamples = numSamplesToRender;
+
+    // Get audio from resampling source (transport streams from current position)
     resampler->getNextAudioBlock(info);
 }

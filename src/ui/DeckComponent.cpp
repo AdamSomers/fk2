@@ -652,8 +652,19 @@ void DeckComponent::handlePlay()
                     int64_t triggerSample = static_cast<int64_t>(std::round(targetBeatTime * outputSampleRate));
                     int64_t slaveStartSample = static_cast<int64_t>(std::round(slaveStartPos * deckAudioSource->getFileSampleRate()));
 
+                    // PRE-SEEK the slave deck from UI thread BEFORE requesting launch
+                    // This allows the BufferingAudioSource time to fill its buffer before
+                    // the audio thread needs to render. Without this, seeking on the audio
+                    // thread causes a buffer cache miss, resulting in phase offset/comb filtering.
+                    // NOTE: Use setPositionForLaunch which does NOT flush the outer resampler.
+                    // The outer resampler is flushed on the audio thread when the launch triggers,
+                    // AFTER play() starts the transport. This ensures the resampler fills with
+                    // real audio, not silence from the stopped transport.
+                    deckAudioSource->setPositionForLaunch(slaveStartPos);
+
                     // Request sample-accurate quantized launch from audio engine
-                    audioEngine->requestQuantizedLaunch(myIndex, triggerSample, slaveStartSample);
+                    // Pass slavePreSeeked=true to indicate position is already set
+                    audioEngine->requestQuantizedLaunch(myIndex, triggerSample, slaveStartSample, true);
 
                     // Sync master sample position to ensure accumulator is aligned
                     audioEngine->syncMasterSamplePosition(masterIdx);

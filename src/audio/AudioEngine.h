@@ -52,7 +52,9 @@ public:
     //==============================================================================
     // Sample-accurate quantized launch (called from UI, processed in audio thread)
     // Sets up a pending launch that will trigger at the exact sample when master reaches targetBeat
-    void requestQuantizedLaunch(fk2::DeckIndex slaveDeck, int64_t masterTriggerSample, int64_t slaveStartSample);
+    // If slavePreSeeked is true, the slave deck was already seeked from UI thread and the audio
+    // thread should NOT seek again (avoids BufferingAudioSource cache miss causing phase offset)
+    void requestQuantizedLaunch(fk2::DeckIndex slaveDeck, int64_t masterTriggerSample, int64_t slaveStartSample, bool slavePreSeeked = false);
     void cancelQuantizedLaunch(fk2::DeckIndex deck);
     bool hasQuantizedLaunchPending(fk2::DeckIndex deck) const;
 
@@ -104,7 +106,8 @@ private:
     struct QuantizedLaunchState {
         std::atomic<bool> pending { false };
         std::atomic<int64_t> masterTriggerSample { 0 };  // Sample position when master should trigger
-        std::atomic<int64_t> slaveStartSample { 0 };     // Sample position where slave should start
+        std::atomic<int64_t> slaveStartSample { 0 };     // Sample position where slave should start (only used for "already passed" compensation)
+        std::atomic<bool> slavePreSeeked { false };      // True if slave was pre-seeked from UI thread
     };
     QuantizedLaunchState quantizedLaunchA;  // For launching deck A
     QuantizedLaunchState quantizedLaunchB;  // For launching deck B
