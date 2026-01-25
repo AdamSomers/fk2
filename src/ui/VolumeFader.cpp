@@ -5,18 +5,18 @@
 VolumeFader::VolumeFader()
 {
     // Configure volume slider
-    // Range: 0.0 to 1.0 (linear gain), default 0.501 (-6dB for headroom)
+    // Range: 0.0 to 1.0 (linear gain), default 1.0 = unity (0dB)
     volumeSlider.setSliderStyle(juce::Slider::LinearVertical);
     volumeSlider.setRange(0.0, 1.0, 0.01);
-    volumeSlider.setValue(0.501, juce::dontSendNotification);
+    volumeSlider.setValue(1.0, juce::dontSendNotification);
     volumeSlider.setTextBoxStyle(juce::Slider::NoTextBox, true, 0, 0);
     volumeSlider.addListener(this);
 
     // Skew factor 0.5 gives more resolution at lower volumes
     volumeSlider.setSkewFactorFromMidPoint(0.25);
 
-    // Double-click resets to -6dB (0.501 linear gain)
-    volumeSlider.setDoubleClickReturnValue(true, 0.501);
+    // Double-click resets to unity (0dB)
+    volumeSlider.setDoubleClickReturnValue(true, 1.0);
 
     // Dark slider styling (matching existing UI)
     volumeSlider.setColour(juce::Slider::backgroundColourId, juce::Colour(0xff1a1a1a));
