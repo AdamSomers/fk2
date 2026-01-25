@@ -232,9 +232,8 @@ void DeckComponent::loadTrack(const juce::File& file)
         // Register beat grid with SyncManager for sync calculations
         audioEngine->getSyncManager().setBeatGrid(getDeckIndex(), beatGrid.get());
 
-        // Update pitch fader and BPM display with detected BPM
+        // Update BPM display with detected BPM
         double baseBPM = metadata.hasValidBpm() ? metadata.bpm : 120.0;
-        pitchFader.setBaseBPM(baseBPM);
         bpmDisplay.setTrackTempo(baseBPM);
 
         // Set low confidence indicator (confidence < 0.7)
@@ -311,7 +310,6 @@ void DeckComponent::resetBeatGrid()
 
         // Update UI
         double baseBPM = metadata.hasValidBpm() ? metadata.bpm : 120.0;
-        pitchFader.setBaseBPM(baseBPM);
         bpmDisplay.setTrackTempo(baseBPM);
         bpmDisplay.setLowConfidence(metadata.bpmConfidence < 0.7);
 
