@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 Phase: 5.2 of 7 (Sample-Accurate Sync)
 Plan: 3 of 3 in current phase
 Status: Phase complete
-Last activity: 2026-01-24 - Completed quick task 003: deck level meters post-fader and default
+Last activity: 2026-01-25 - Completed quick task 004: unity faders and constant power crossfader
 
 Progress: [███████████████████░] 93% (27/29 plans)
 
@@ -63,7 +63,8 @@ Recent decisions affecting current work:
 - DeckId enum for deck identity rather than string labels
 - 40%/20%/40% layout proportions for deck/mixer/deck
 - Post-fader metering: deck levels measured after volume fader applied (before crossfader)
-- Default volume fader position -6dB (0.501 linear gain) for headroom
+- Default volume fader position unity (1.0 linear gain) - DJs expect faders at top
+- Constant power crossfader curve: cos/sin, -3dB per channel at center
 - Compare-and-swap for peak accumulation between UI reads
 - consumePeak() provides atomic read-and-reset for peak hold display
 - Shared AudioThumbnail reference between overview and scrolling views
@@ -141,8 +142,8 @@ None - Phase 5.2 complete and verified. Sample-accurate sync eliminates audible 
 
 ## Session Continuity
 
-Last session: 2026-01-24
-Stopped at: Completed 05.2-03-PLAN.md (Human verification - Phase 5.2 complete)
+Last session: 2026-01-25
+Stopped at: Completed quick task 004
 Resume file: None
 Next: Phase 6 - Session Management
 
@@ -153,3 +154,4 @@ Next: Phase 6 - Session Management
 | 001 | UI Sizing Fixes | 2026-01-24 | Window height 700->600, SYNC button truncation fixed |
 | 002 | Scrolling Waveform Zoom Range | 2026-01-24 | Extended zoom range from 2-30s to 0.5-30s for finer beat alignment |
 | 003 | Deck Level Meters Post-Fader | 2026-01-24 | Post-fader metering, -6dB default fader position |
+| 004 | Unity Faders + Constant Power Crossfader | 2026-01-25 | Unity gain defaults, cos/sin crossfader curve |
