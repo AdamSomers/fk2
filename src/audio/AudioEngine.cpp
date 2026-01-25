@@ -1,4 +1,5 @@
 #include "AudioEngine.h"
+#include <cmath>
 
 //==============================================================================
 AudioEngine::AudioEngine()
@@ -61,7 +62,8 @@ void AudioEngine::syncMasterSamplePosition(fk2::DeckIndex deck)
     {
         DeckAudioSource& masterDeck = (masterIdx == fk2::DeckIndex::A) ? deckA : deckB;
         double position = masterDeck.getPosition();
-        int64_t samplePos = static_cast<int64_t>(position * currentSampleRate);
+        // Use rounding to minimize sample position error
+        int64_t samplePos = static_cast<int64_t>(std::round(position * currentSampleRate));
         masterAccumulatedSamples_.store(samplePos, std::memory_order_relaxed);
     }
 }
@@ -73,11 +75,13 @@ void AudioEngine::resetMasterSamplePosition()
     fk2::DeckIndex masterIdx = syncManager.getMasterDeck();
     if (masterIdx == fk2::DeckIndex::A) {
         double pos = deckA.getPosition();
-        masterAccumulatedSamples_.store(static_cast<int64_t>(pos * currentSampleRate),
+        // Use rounding to minimize sample position error
+        masterAccumulatedSamples_.store(static_cast<int64_t>(std::round(pos * currentSampleRate)),
                                         std::memory_order_relaxed);
     } else if (masterIdx == fk2::DeckIndex::B) {
         double pos = deckB.getPosition();
-        masterAccumulatedSamples_.store(static_cast<int64_t>(pos * currentSampleRate),
+        // Use rounding to minimize sample position error
+        masterAccumulatedSamples_.store(static_cast<int64_t>(std::round(pos * currentSampleRate)),
                                         std::memory_order_relaxed);
     }
 }
@@ -146,7 +150,8 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         if (masterSamplePos <= targetSample && targetSample < masterEndSample)
         {
             // SAMPLE-ACCURATE TRIGGER: Calculate exact offset within buffer
-            int offsetInBuffer = static_cast<int>((targetSample - masterSamplePos) / masterRate);
+            // Use rounding to minimize sample position error
+            int offsetInBuffer = static_cast<int>(std::round((targetSample - masterSamplePos) / masterRate));
 
             // Clamp to valid range (defensive)
             offsetInBuffer = juce::jlimit(0, numSamples - 1, offsetInBuffer);
@@ -168,10 +173,11 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         {
             // Master already passed target - launch immediately with sample-accurate compensation
             // overshootSamples is in output sample rate units (masterSamplePos and targetSample are)
-            int64_t overshootOutputSamples = static_cast<int64_t>((masterSamplePos - targetSample) / masterRate);
+            // Use rounding throughout to minimize cumulative sample error
+            int64_t overshootOutputSamples = static_cast<int64_t>(std::round((masterSamplePos - targetSample) / masterRate));
             // Convert overshoot to file sample rate: overshoot_file = overshoot_output * (fileSampleRate / outputSampleRate)
             // slaveStartSample is already in file sample rate (from DeckComponent::handlePlay)
-            int64_t overshootFileSamples = static_cast<int64_t>(overshootOutputSamples * deckA.getFileSampleRate() / currentSampleRate);
+            int64_t overshootFileSamples = static_cast<int64_t>(std::round(overshootOutputSamples * deckA.getFileSampleRate() / currentSampleRate));
             int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
 
             // Seek and flush resampler to avoid stale buffer data causing phase offset
@@ -191,7 +197,8 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         if (masterSamplePos <= targetSample && targetSample < masterEndSample)
         {
             // SAMPLE-ACCURATE TRIGGER: Calculate exact offset within buffer
-            int offsetInBuffer = static_cast<int>((targetSample - masterSamplePos) / masterRate);
+            // Use rounding to minimize sample position error
+            int offsetInBuffer = static_cast<int>(std::round((targetSample - masterSamplePos) / masterRate));
 
             // Clamp to valid range (defensive)
             offsetInBuffer = juce::jlimit(0, numSamples - 1, offsetInBuffer);
@@ -213,10 +220,11 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         {
             // Master already passed target - launch immediately with sample-accurate compensation
             // overshootSamples is in output sample rate units (masterSamplePos and targetSample are)
-            int64_t overshootOutputSamples = static_cast<int64_t>((masterSamplePos - targetSample) / masterRate);
+            // Use rounding throughout to minimize cumulative sample error
+            int64_t overshootOutputSamples = static_cast<int64_t>(std::round((masterSamplePos - targetSample) / masterRate));
             // Convert overshoot to file sample rate: overshoot_file = overshoot_output * (fileSampleRate / outputSampleRate)
             // slaveStartSample is already in file sample rate (from DeckComponent::handlePlay)
-            int64_t overshootFileSamples = static_cast<int64_t>(overshootOutputSamples * deckB.getFileSampleRate() / currentSampleRate);
+            int64_t overshootFileSamples = static_cast<int64_t>(std::round(overshootOutputSamples * deckB.getFileSampleRate() / currentSampleRate));
             int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
 
             // Seek and flush resampler to avoid stale buffer data causing phase offset

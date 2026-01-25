@@ -1,6 +1,7 @@
 #include "DeckComponent.h"
 #include "ErrorDialog.h"
 #include "../audio/AudioEngine.h"
+#include <cmath>
 
 //==============================================================================
 DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, DeckId id)
@@ -626,24 +627,17 @@ void DeckComponent::handlePlay()
                         targetBeatTime = nextBeatTime;  // Use next beat as normal
                     }
 
-                    // Calculate slave's start position to match master's beat
-                    // For phase-accurate sync, the slave should start at the same beat
-                    // number as the master (not at the slave's own next beat from its
-                    // current stopped position).
+                    // Calculate slave's next beat from current position using floor
+                    // The slave starts at its OWN next beat - this is correct DJ sync behavior.
+                    // The slave deck plays from its own position, just beat-matched to master tempo.
                     double slaveStartPos;
                     if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
                     {
-                        // Calculate which beat number the master will be at
-                        double masterRelativePos = targetBeatTime - masterGrid->getFirstBeatTime();
-                        int masterTargetBeat = static_cast<int>(std::round(masterRelativePos / beatPeriod));
-
-                        // Start slave at the same beat number in its track
-                        // This ensures phase alignment for identical or beat-grid-aligned files
-                        slaveStartPos = beatGrid->getBeatTimeAt(masterTargetBeat);
-
-                        // Clamp to valid range (don't start before track start or after end)
-                        double trackLength = deckAudioSource->getLength();
-                        slaveStartPos = juce::jlimit(0.0, trackLength, slaveStartPos);
+                        double slavePos = deckAudioSource->getPosition();
+                        double slaveBeatPeriod = 60.0 / beatGrid->getBpm();
+                        double slaveRelativePos = slavePos - beatGrid->getFirstBeatTime();
+                        int slaveCurrentBeat = static_cast<int>(std::floor(slaveRelativePos / slaveBeatPeriod));
+                        slaveStartPos = beatGrid->getBeatTimeAt(slaveCurrentBeat + 1);
                     }
                     else
                     {
@@ -651,11 +645,12 @@ void DeckComponent::handlePlay()
                     }
 
                     // Convert times to samples for sample-accurate launch
+                    // Use rounding (not truncation) to minimize cumulative sample offset
                     // Master trigger: use output sample rate (matches masterAccumulatedSamples_)
                     // Slave start: use file sample rate (getNextAudioBlockFrom divides by fileSampleRate)
                     double outputSampleRate = audioEngine->getSampleRate();
-                    int64_t triggerSample = static_cast<int64_t>(targetBeatTime * outputSampleRate);
-                    int64_t slaveStartSample = static_cast<int64_t>(slaveStartPos * deckAudioSource->getFileSampleRate());
+                    int64_t triggerSample = static_cast<int64_t>(std::round(targetBeatTime * outputSampleRate));
+                    int64_t slaveStartSample = static_cast<int64_t>(std::round(slaveStartPos * deckAudioSource->getFileSampleRate()));
 
                     // Request sample-accurate quantized launch from audio engine
                     audioEngine->requestQuantizedLaunch(myIndex, triggerSample, slaveStartSample);
