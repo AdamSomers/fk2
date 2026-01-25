@@ -38,7 +38,7 @@ MainComponent::MainComponent()
     deckComponentB.initializeWaveform(audioEngine.getDeckB().getFormatManager());
 
     // Taller window to accommodate waveforms
-    setSize(1200, 600);
+    setSize(1200, 380);
 }
 
 MainComponent::~MainComponent()

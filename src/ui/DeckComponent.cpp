@@ -410,7 +410,7 @@ void DeckComponent::resized()
     // Transport row: sync button, play/pause button, and reset button
     auto transportRow = area.removeFromTop(transportHeight);
     constexpr int resetWidth = 50;
-    constexpr int syncWidth = 180;  // Increased for SYNC + Master + Bar toggle
+    constexpr int syncWidth = 250;  // Increased for SYNC + Master + Bar toggle
     constexpr int playMaxWidth = 100;
     resetBpmButton.setBounds(transportRow.removeFromRight(resetWidth));
     transportRow.removeFromRight(gap);

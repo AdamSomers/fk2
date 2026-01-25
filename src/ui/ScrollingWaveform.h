@@ -109,7 +109,7 @@ private:
     void timerCallback() override;
 
     // Zoom limits
-    static constexpr double minZoom = 0.5;
+    static constexpr double minZoom = 0.1;
     static constexpr double maxZoom = 30.0;
 
     // Hit zone for beat markers (pixels)
