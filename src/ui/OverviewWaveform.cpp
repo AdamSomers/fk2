@@ -32,6 +32,12 @@ void OverviewWaveform::setWaveformColour(juce::Colour c)
     repaint();
 }
 
+void OverviewWaveform::setCuePoint(double seconds)
+{
+    cuePoint = seconds;
+    repaint();
+}
+
 //==============================================================================
 void OverviewWaveform::paint(juce::Graphics& g)
 {
@@ -46,6 +52,21 @@ void OverviewWaveform::paint(juce::Graphics& g)
         // Draw full waveform
         g.setColour(waveformColour);
         thumbnail.drawChannel(g, bounds, 0.0, trackLength, 0, 1.0f);
+
+        // Draw cue marker (after waveform, before region box and playhead)
+        if (cuePoint >= 0.0 && trackLength > 0.0) {
+            double xRatio = cuePoint / trackLength;
+            int x = static_cast<int>(xRatio * bounds.getWidth());
+
+            // Red vertical line (2px wide)
+            g.setColour(juce::Colours::red);
+            g.fillRect(x - 1, bounds.getY(), 2, bounds.getHeight());
+
+            // Small "CUE" label at top
+            g.setFont(juce::FontOptions(8.0f, juce::Font::bold));
+            g.setColour(juce::Colours::red);
+            g.drawText("CUE", x - 10, bounds.getY() + 1, 20, 10, juce::Justification::centred);
+        }
 
         // Draw region box (semi-transparent rectangle showing scrolling view's visible area)
         if (visibleEnd > visibleStart)

@@ -38,6 +38,9 @@ public:
     // Seek callback - called when user clicks to seek
     std::function<void(double)> onSeek;
 
+    // Phase 6: Cue point for rendering marker
+    void setCuePoint(double seconds);
+
 private:
     //==============================================================================
     juce::String formatTime(double seconds) const;
@@ -52,6 +55,9 @@ private:
     double hoverTime = -1.0;        // Time at cursor position (-1 if not hovering)
 
     juce::Colour waveformColour { juce::Colour(0xff00bfff) };  // Default: cyan
+
+    // Phase 6: Cue point for marker rendering
+    double cuePoint = -1.0;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(OverviewWaveform)
