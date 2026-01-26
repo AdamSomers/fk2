@@ -594,11 +594,15 @@ void DeckComponent::handleCueButton()
 
     if (isPlaying) {
         // Playing: jump to cue and pause
-        if (cuePoint >= 0.0) {
-            deckAudioSource->setPosition(cuePoint);
-        } else if (beatGrid && beatGrid->getBpm() > 0.0) {
+        // Use setPositionAndFlush for sample-accurate positioning (same pattern as quantized launch)
+        // This ensures the resampler buffers are cleared so playback resumes exactly at cue point
+        double targetPos = cuePoint;
+        if (targetPos < 0.0 && beatGrid && beatGrid->getBpm() > 0.0) {
             // Use first beat if no cue set
-            deckAudioSource->setPosition(beatGrid->getFirstBeatTime());
+            targetPos = beatGrid->getFirstBeatTime();
+        }
+        if (targetPos >= 0.0) {
+            deckAudioSource->setPositionAndFlush(targetPos);
         }
         deckAudioSource->pause();
         audioEngine->cancelQuantizedLaunch(getDeckIndex());
