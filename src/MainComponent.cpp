@@ -38,6 +38,18 @@ MainComponent::MainComponent()
         markSessionDirty();
     };
 
+    // Wire deck drag-drop to get track file from track list
+    deckComponentA.onGetTrackFile = [this](int rowIndex) -> juce::File {
+        if (auto* track = trackListComponent.getModel().getTrack(rowIndex))
+            return track->file;
+        return {};
+    };
+    deckComponentB.onGetTrackFile = [this](int rowIndex) -> juce::File {
+        if (auto* track = trackListComponent.getModel().getTrack(rowIndex))
+            return track->file;
+        return {};
+    };
+
     // Configure settings button
     settingsButton.onClick = [this]() { showSettings(); };
     settingsButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));

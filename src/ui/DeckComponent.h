@@ -34,6 +34,7 @@ enum class DeckId { A, B };
  */
 class DeckComponent : public juce::Component,
                       public juce::FileDragAndDropTarget,
+                      public juce::DragAndDropTarget,
                       public juce::Timer
 {
 public:
@@ -59,11 +60,18 @@ public:
     void resized() override;
 
     //==============================================================================
-    // FileDragAndDropTarget interface
+    // FileDragAndDropTarget interface (external files from OS)
     bool isInterestedInFileDrag(const juce::StringArray& files) override;
     void fileDragEnter(const juce::StringArray& files, int x, int y) override;
     void fileDragExit(const juce::StringArray& files) override;
     void filesDropped(const juce::StringArray& files, int x, int y) override;
+
+    //==============================================================================
+    // DragAndDropTarget interface (internal drags from track list)
+    bool isInterestedInDragSource(const SourceDetails& details) override;
+    void itemDragEnter(const SourceDetails& details) override;
+    void itemDragExit(const SourceDetails& details) override;
+    void itemDropped(const SourceDetails& details) override;
 
     //==============================================================================
     // Timer callback for UI updates
@@ -78,6 +86,10 @@ public:
     const juce::File& getCurrentFile() const { return currentFile; }
     double getCuePoint() const { return cuePoint; }
     void setCuePoint(double seconds);
+
+    //==============================================================================
+    // Callback for retrieving track files from track list (set by MainComponent)
+    std::function<juce::File(int)> onGetTrackFile;
 
 private:
     //==============================================================================

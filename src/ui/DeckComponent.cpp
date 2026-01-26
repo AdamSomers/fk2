@@ -486,6 +486,46 @@ void DeckComponent::filesDropped(const juce::StringArray& files, int /*x*/, int 
 }
 
 //==============================================================================
+// DragAndDropTarget interface (internal drags from track list)
+
+bool DeckComponent::isInterestedInDragSource(const SourceDetails& details)
+{
+    // Accept drags from track list (format: "TrackListRow:N")
+    return details.description.toString().startsWith("TrackListRow:");
+}
+
+void DeckComponent::itemDragEnter(const SourceDetails& /*details*/)
+{
+    isDragOver = true;
+    repaint();
+}
+
+void DeckComponent::itemDragExit(const SourceDetails& /*details*/)
+{
+    isDragOver = false;
+    repaint();
+}
+
+void DeckComponent::itemDropped(const SourceDetails& details)
+{
+    isDragOver = false;
+    repaint();
+
+    // Parse row index from "TrackListRow:N"
+    auto desc = details.description.toString();
+    if (desc.startsWith("TrackListRow:") && onGetTrackFile)
+    {
+        int rowIndex = desc.substring(13).getIntValue();
+        juce::File trackFile = onGetTrackFile(rowIndex);
+
+        if (trackFile.existsAsFile())
+        {
+            loadTrack(trackFile);
+        }
+    }
+}
+
+//==============================================================================
 void DeckComponent::timerCallback()
 {
     // Update play button state to match actual playback state
