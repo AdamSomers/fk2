@@ -10,18 +10,18 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 ## Current Position
 
 Phase: 6 of 7 (Session Management)
-Plan: 3 of 5 in current phase
+Plan: 4 of 5 in current phase
 Status: In progress
-Last activity: 2026-01-26 - Completed 06-03-PLAN.md (CUE Button and Markers)
+Last activity: 2026-01-26 - Completed 06-04-PLAN.md (Session Persistence)
 
-Progress: [████████████████████] 97% (30/34 plans)
+Progress: [████████████████████] 97% (31/34 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 28
-- Average duration: 6.4 min
-- Total execution time: ~180 min (incl. UAT iterations)
+- Total plans completed: 31
+- Average duration: 6.2 min
+- Total execution time: ~192 min (incl. UAT iterations)
 
 **By Phase:**
 
@@ -34,11 +34,11 @@ Progress: [████████████████████] 97% (30
 | 05-sync-engine | 4 | ~17min | ~4min |
 | 05.1-refine-sync-features | 5 | ~60min | ~12min |
 | 05.2-sample-accurate-sync | 3 | ~51min | ~17min |
-| 06-session-management | 3 | 9min | 3min |
+| 06-session-management | 4 | 15min | 3.75min |
 
 **Recent Trend:**
-- Last 5 plans: 3min, ~45min, 3min, 2min
-- Note: Phase 6 plans executing quickly (straightforward UI components)
+- Last 5 plans: 3min, 4min, 6min
+- Note: Phase 6 plans executing quickly (straightforward data layer components)
 
 *Updated after each plan completion*
 
@@ -136,6 +136,10 @@ Recent decisions affecting current work:
 - CDJ-style cue: paused + CUE = set, playing + CUE = jump and pause
 - Beat snap by default for cue set, Cmd modifier bypasses snap
 - Cue marker: 2px red line with "CUE" label box
+- Session format version 1 in JSON for forward compatibility
+- Atomic write pattern (temp file + rename) for session file crash safety
+- Missing file detection sets isMissing flag per TrackEntry on load
+- playbackRate defaults to 1.0 if zero in JSON
 
 ### Pending Todos
 
@@ -143,7 +147,7 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-None - Phase 6 in progress. Cue point data layer foundation complete.
+None - Phase 6 in progress. Session persistence layer complete.
 
 ### Roadmap Evolution
 
@@ -153,9 +157,9 @@ None - Phase 6 in progress. Cue point data layer foundation complete.
 ## Session Continuity
 
 Last session: 2026-01-26
-Stopped at: Completed 06-03-PLAN.md (CUE Button and Markers)
+Stopped at: Completed 06-04-PLAN.md (Session Persistence)
 Resume file: None
-Next: 06-04-PLAN.md (Session Persistence)
+Next: 06-05-PLAN.md (Session UI Integration)
 
 ## Quick Tasks Completed
 
