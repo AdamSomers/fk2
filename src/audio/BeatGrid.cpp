@@ -126,4 +126,9 @@ void BeatGrid::notifyListeners() {
     }
 }
 
+double BeatGrid::getNearestBeatTime(double time) const {
+    const int beatIndex = getBeatIndexAtTime(time);
+    return getBeatTimeAt(beatIndex);
+}
+
 } // namespace fk2

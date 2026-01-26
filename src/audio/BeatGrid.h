@@ -78,6 +78,18 @@ public:
     bool isDownbeat(int beatIndex) const;
 
     /**
+     * Check if the grid has valid BPM data.
+     * Returns true if BPM is greater than zero.
+     */
+    bool hasValidGrid() const { return bpm_ > 0.0; }
+
+    /**
+     * Get the nearest beat time to a given time.
+     * Convenience method that combines getBeatIndexAtTime and getBeatTimeAt.
+     */
+    double getNearestBeatTime(double time) const;
+
+    /**
      * Listener interface for beat grid changes.
      * Implement to auto-save changes to sidecar file.
      */
