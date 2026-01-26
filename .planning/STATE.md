@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 ## Current Position
 
 Phase: 6 of 7 (Session Management)
-Plan: 1 of 2 in current phase
+Plan: 2 of 5 in current phase
 Status: In progress
-Last activity: 2026-01-26 - Completed 06-01-PLAN.md (Add Cue Point Field)
+Last activity: 2026-01-26 - Completed 06-02-PLAN.md (Track List UI)
 
-Progress: [████████████████████] 97% (28/29 plans)
+Progress: [████████████████████] 97% (29/34 plans)
 
 ## Performance Metrics
 
@@ -34,11 +34,11 @@ Progress: [████████████████████] 97% (28
 | 05-sync-engine | 4 | ~17min | ~4min |
 | 05.1-refine-sync-features | 5 | ~60min | ~12min |
 | 05.2-sample-accurate-sync | 3 | ~51min | ~17min |
-| 06-session-management | 1 | 3min | 3min |
+| 06-session-management | 2 | 5min | 2.5min |
 
 **Recent Trend:**
-- Last 5 plans: 3min, 3min, ~45min (verification w/ bug fixes), 3min
-- Note: Phase 6 plan 01 was straightforward metadata extension
+- Last 5 plans: 3min, ~45min, 3min, 2min
+- Note: Phase 6 plans executing quickly (straightforward UI components)
 
 *Updated after each plan completion*
 
@@ -129,6 +129,10 @@ Recent decisions affecting current work:
 - UI thread pre-seek to prime BufferingAudioSource cache before audio callback trigger
 - Cue point default -1.0 means use first beat (sentinel value pattern)
 - Sidecar format version 2 for cue point field backward compatibility
+- Track list columns: Filename (flex), BPM (60px), Duration (60px)
+- Deck badge [A]/[B] prefix on filename in track list
+- Track list row height 24px for compact display
+- Only lossless formats in track list (.wav, .aiff, .aif, .flac)
 
 ### Pending Todos
 
@@ -146,9 +150,9 @@ None - Phase 6 in progress. Cue point data layer foundation complete.
 ## Session Continuity
 
 Last session: 2026-01-26
-Stopped at: Completed 06-01-PLAN.md (Add Cue Point Field)
+Stopped at: Completed 06-02-PLAN.md (Track List UI)
 Resume file: None
-Next: 06-02-PLAN.md (Cue Point UI and Behavior)
+Next: 06-03-PLAN.md (Session Persistence)
 
 ## Quick Tasks Completed
 
