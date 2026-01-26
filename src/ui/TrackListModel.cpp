@@ -200,8 +200,8 @@ void TrackListModel::moveTrack(int fromIndex, int toIndex)
     if (fromIndex < 0 || fromIndex >= tracks.size())
         return;
 
-    // Clamp destination
-    toIndex = juce::jlimit(0, tracks.size() - 1, toIndex);
+    // Clamp destination - allow toIndex == tracks.size() for "append to end"
+    toIndex = juce::jlimit(0, static_cast<int>(tracks.size()), toIndex);
 
     if (fromIndex == toIndex)
         return;
@@ -210,6 +210,8 @@ void TrackListModel::moveTrack(int fromIndex, int toIndex)
     tracks.remove(fromIndex);
 
     // Adjust toIndex if necessary after removal
+    // When moving forward (toIndex > fromIndex), removing the source shifts indices down
+    // When toIndex == original size (append to end), after removal it becomes size-1 which is correct
     if (toIndex > fromIndex)
         toIndex--;
 
