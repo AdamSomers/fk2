@@ -37,6 +37,12 @@ void ScrollingWaveform::setBeatGrid(fk2::BeatGrid* grid)
     repaint();
 }
 
+void ScrollingWaveform::setCuePoint(double seconds)
+{
+    cuePoint = seconds;
+    repaint();
+}
+
 double ScrollingWaveform::getVisibleStart() const
 {
     // Always center on current position - no clamping
@@ -259,6 +265,44 @@ void ScrollingWaveform::mouseUp(const juce::MouseEvent& /*event*/)
 }
 
 //==============================================================================
+void ScrollingWaveform::drawCueMarker(juce::Graphics& g)
+{
+    if (cuePoint < 0.0) return;  // Not set
+
+    auto bounds = getLocalBounds();
+    double visibleStart = getVisibleStart();
+    double visibleEnd = getVisibleEnd();
+
+    if (cuePoint < visibleStart || cuePoint > visibleEnd)
+        return;  // Not in visible range
+
+    // Calculate x position (similar to beat grid)
+    double visibleDuration = visibleEnd - visibleStart;
+    double xRatio = (cuePoint - visibleStart) / visibleDuration;
+    int x = static_cast<int>(xRatio * bounds.getWidth());
+
+    // Draw red vertical line (2px wide for visibility)
+    g.setColour(juce::Colours::red);
+    g.fillRect(x - 1, bounds.getY(), 2, bounds.getHeight());
+
+    // Draw "CUE" label in small box at top-right of marker
+    g.setFont(juce::FontOptions(9.0f, juce::Font::bold));
+    int labelWidth = 22;
+    int labelHeight = 12;
+    int labelX = x + 2;  // Right of marker
+    int labelY = bounds.getY() + 2;
+
+    // Box background
+    g.setColour(juce::Colours::red.withAlpha(0.8f));
+    g.fillRoundedRectangle(static_cast<float>(labelX), static_cast<float>(labelY),
+                            static_cast<float>(labelWidth), static_cast<float>(labelHeight), 2.0f);
+
+    // Text
+    g.setColour(juce::Colours::white);
+    g.drawText("CUE", labelX, labelY, labelWidth, labelHeight, juce::Justification::centred);
+}
+
+//==============================================================================
 void ScrollingWaveform::drawBeatGrid(juce::Graphics& g)
 {
     if (beatGrid == nullptr || beatGrid->getBpm() <= 0.0)
@@ -347,6 +391,9 @@ void ScrollingWaveform::paint(juce::Graphics& g)
 
         // Draw beat grid AFTER waveform but BEFORE playhead
         drawBeatGrid(g);
+
+        // Draw cue marker (after beats, before playhead)
+        drawCueMarker(g);
 
         // Draw fixed center playhead (white vertical line)
         // Playhead is always at center since visible range is centered on currentPosition

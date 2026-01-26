@@ -46,6 +46,10 @@ public:
     // Phase 4: Set beat grid for rendering and editing (not owned, set by DeckComponent)
     void setBeatGrid(fk2::BeatGrid* grid);
 
+    // Phase 6: Cue point for rendering marker
+    void setCuePoint(double seconds);
+    double getCuePoint() const { return cuePoint; }
+
     // Callback when grid is modified (for auto-save)
     std::function<void()> onGridChanged;
 
@@ -67,6 +71,7 @@ public:
 private:
     //==============================================================================
     void drawBeatGrid(juce::Graphics& g);
+    void drawCueMarker(juce::Graphics& g);
     int findBeatAtPosition(int x) const;
     void showBeatContextMenu(const juce::MouseEvent& event);
 
@@ -81,6 +86,9 @@ private:
 
     // Phase 4: Beat grid for rendering and editing (not owned)
     fk2::BeatGrid* beatGrid = nullptr;
+
+    // Phase 6: Cue point for marker rendering
+    double cuePoint = -1.0;
 
     // Drag state for beat marker shifting
     bool isDraggingBeat = false;
