@@ -80,6 +80,10 @@ target_sources(Fk2
         # Phase 6: Session management
         src/audio/Session.h
         src/audio/Session.cpp
+        src/ui/TrackListModel.h
+        src/ui/TrackListModel.cpp
+        src/ui/TrackListComponent.h
+        src/ui/TrackListComponent.cpp
 )
 
 # Compile definitions

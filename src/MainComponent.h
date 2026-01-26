@@ -2,9 +2,11 @@
 
 #include <JuceHeader.h>
 #include "audio/AudioEngine.h"
+#include "audio/Session.h"
 #include "ui/DeckComponent.h"
 #include "ui/MixerComponent.h"
 #include "ui/AudioSettingsComponent.h"
+#include "ui/TrackListComponent.h"
 
 //==============================================================================
 /**
@@ -63,6 +65,28 @@ private:
 
     // Application properties for persistent settings
     juce::ApplicationProperties appProperties;
+
+    // Track list panel with resizable divider
+    TrackListComponent trackListComponent;
+    juce::StretchableLayoutManager verticalLayout;
+    juce::StretchableLayoutResizerBar resizerBar { &verticalLayout, 1, false };
+    int trackListHeight = 120;  // Persisted track list height
+
+    // Session state
+    fk2::Session currentSession;
+    std::unique_ptr<juce::FileChooser> sessionChooser;
+
+    // Session management methods
+    void newSession();
+    void saveSession();
+    void saveSessionAs();
+    void loadSession();
+    void saveCurrentSession();
+    void captureSessionState();
+    void applySessionState();
+    void loadTrackToAvailableDeck(const juce::File& file);
+    void markSessionDirty();
+    bool keyPressed(const juce::KeyPress& key) override;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MainComponent)

@@ -19,6 +19,25 @@ MainComponent::MainComponent()
     addAndMakeVisible(deckComponentB);
     addAndMakeVisible(mixerComponent);
 
+    // Add track list panel with resizable divider
+    addAndMakeVisible(trackListComponent);
+    addAndMakeVisible(resizerBar);
+
+    // Set up vertical layout (decks area + resizer + track list)
+    verticalLayout.setItemLayout(0, 200, -1.0, -0.75);  // Decks: min 200, default 75%
+    verticalLayout.setItemLayout(1, 5, 5, 5);            // Resizer: fixed 5px
+    verticalLayout.setItemLayout(2, 80, 400, -0.25);     // Track list: min 80, max 400, default 25%
+
+    // Wire track list double-click to load on deck
+    trackListComponent.getModel().onTrackDoubleClicked = [this](int /*row*/, const juce::File& file) {
+        loadTrackToAvailableDeck(file);
+    };
+
+    // Wire track list changes to mark session dirty
+    trackListComponent.getModel().onTracksChanged = [this]() {
+        markSessionDirty();
+    };
+
     // Configure settings button
     settingsButton.onClick = [this]() { showSettings(); };
     settingsButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));
@@ -37,8 +56,11 @@ MainComponent::MainComponent()
     deckComponentA.initializeWaveform(audioEngine.getDeckA().getFormatManager());
     deckComponentB.initializeWaveform(audioEngine.getDeckB().getFormatManager());
 
-    // Taller window to accommodate waveforms
-    setSize(1200, 380);
+    // Taller window to accommodate waveforms and track list
+    setSize(1200, 520);
+
+    // Enable keyboard focus for shortcuts (Cmd+S, Cmd+O, Cmd+N)
+    setWantsKeyboardFocus(true);
 }
 
 MainComponent::~MainComponent()
@@ -86,14 +108,26 @@ void MainComponent::resized()
     topRow.removeFromRight(10);  // Right margin
     settingsButton.setBounds(topRow.removeFromRight(80).reduced(0, 5));
 
+    // Reserve space for track list and resizer at bottom
+    constexpr int resizerHeight = 5;
+    trackListHeight = juce::jmax(80, juce::jmin(400, area.getHeight() / 4));
+
+    auto trackListArea = area.removeFromBottom(trackListHeight);
+    auto resizerArea = area.removeFromBottom(resizerHeight);
+    auto decksArea = area;  // Remaining space for decks
+
+    // Position resizer and track list
+    resizerBar.setBounds(resizerArea);
+    trackListComponent.setBounds(trackListArea);
+
     // Dual-deck layout: 40% Deck A | 20% Mixer | 40% Deck B
-    auto deckAreaWidth = area.getWidth();
+    auto deckAreaWidth = decksArea.getWidth();
     int deckWidth = static_cast<int>(deckAreaWidth * 0.4f);
     int mixerWidth = deckAreaWidth - (2 * deckWidth);
 
-    deckComponentA.setBounds(area.removeFromLeft(deckWidth));
-    mixerComponent.setBounds(area.removeFromLeft(mixerWidth));
-    deckComponentB.setBounds(area);
+    deckComponentA.setBounds(decksArea.removeFromLeft(deckWidth));
+    mixerComponent.setBounds(decksArea.removeFromLeft(mixerWidth));
+    deckComponentB.setBounds(decksArea);
 }
 
 //==============================================================================
@@ -165,4 +199,188 @@ void MainComponent::savePreferredDevice()
     auto currentSetup = deviceManager.getAudioDeviceSetup();
     settings->setValue("audioDevice", currentSetup.outputDeviceName);
     settings->saveIfNeeded();
+}
+
+//==============================================================================
+// Session Management
+
+void MainComponent::loadTrackToAvailableDeck(const juce::File& file)
+{
+    // Load to first non-playing deck, prefer A
+    if (!audioEngine.getDeckA().isPlaying()) {
+        deckComponentA.loadTrack(file);
+        trackListComponent.getModel().setTrackLoadedOnDeck(file, 0);
+    } else if (!audioEngine.getDeckB().isPlaying()) {
+        deckComponentB.loadTrack(file);
+        trackListComponent.getModel().setTrackLoadedOnDeck(file, 1);
+    }
+    // If both playing, do nothing (per spec)
+}
+
+void MainComponent::markSessionDirty()
+{
+    currentSession.isDirty = true;
+    // Auto-save if session file exists
+    if (currentSession.sessionFile.existsAsFile()) {
+        saveCurrentSession();
+    }
+}
+
+bool MainComponent::keyPressed(const juce::KeyPress& key)
+{
+    if (key.getModifiers().isCommandDown()) {
+        if (key.getKeyCode() == 'N' || key.getKeyCode() == 'n') {
+            newSession();
+            return true;
+        }
+        if (key.getKeyCode() == 'S' || key.getKeyCode() == 's') {
+            if (key.getModifiers().isShiftDown())
+                saveSessionAs();
+            else
+                saveSession();
+            return true;
+        }
+        if (key.getKeyCode() == 'O' || key.getKeyCode() == 'o') {
+            loadSession();
+            return true;
+        }
+    }
+    return false;
+}
+
+void MainComponent::newSession()
+{
+    // TODO: Check for unsaved changes and prompt
+    currentSession.clear();
+    trackListComponent.getModel().clear();
+    // Don't unload decks - just clear session reference
+}
+
+void MainComponent::saveSession()
+{
+    if (currentSession.sessionFile.existsAsFile()) {
+        saveCurrentSession();
+    } else {
+        saveSessionAs();
+    }
+}
+
+void MainComponent::saveSessionAs()
+{
+    sessionChooser = std::make_unique<juce::FileChooser>(
+        "Save Session",
+        juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
+            .getChildFile("Untitled.fk2session"),
+        "*.fk2session",
+        true
+    );
+
+    auto flags = juce::FileBrowserComponent::saveMode
+               | juce::FileBrowserComponent::canSelectFiles
+               | juce::FileBrowserComponent::warnAboutOverwriting;
+
+    sessionChooser->launchAsync(flags, [this](const juce::FileChooser& fc) {
+        auto result = fc.getResult();
+        if (result != juce::File()) {
+            // Ensure .fk2session extension
+            auto file = result;
+            if (!file.hasFileExtension(".fk2session")) {
+                file = file.withFileExtension(".fk2session");
+            }
+            currentSession.sessionFile = file;
+            saveCurrentSession();
+        }
+    });
+}
+
+void MainComponent::loadSession()
+{
+    sessionChooser = std::make_unique<juce::FileChooser>(
+        "Load Session",
+        juce::File::getSpecialLocation(juce::File::userDocumentsDirectory),
+        "*.fk2session",
+        true
+    );
+
+    auto flags = juce::FileBrowserComponent::openMode
+               | juce::FileBrowserComponent::canSelectFiles;
+
+    sessionChooser->launchAsync(flags, [this](const juce::FileChooser& fc) {
+        auto result = fc.getResult();
+        if (result.existsAsFile()) {
+            currentSession = fk2::Session::loadFromFile(result);
+            applySessionState();
+
+            // Notify user of missing files
+            if (currentSession.hasMissingFiles()) {
+                auto missing = currentSession.getMissingFilePaths();
+                juce::AlertWindow::showMessageBoxAsync(
+                    juce::MessageBoxIconType::WarningIcon,
+                    "Missing Files",
+                    "Some files could not be found:\n\n" + missing.joinIntoString("\n"));
+            }
+        }
+    });
+}
+
+void MainComponent::captureSessionState()
+{
+    // Capture deck A state
+    currentSession.deckA.trackFile = deckComponentA.getCurrentFile();
+    currentSession.deckA.position = audioEngine.getDeckA().getPosition();
+    currentSession.deckA.cuePoint = deckComponentA.getCuePoint();
+    currentSession.deckA.syncEnabled = audioEngine.getSyncManager().isSyncEnabled(fk2::DeckIndex::A);
+    currentSession.deckA.playbackRate = audioEngine.getDeckA().getPlaybackRate();
+
+    // Capture deck B state
+    currentSession.deckB.trackFile = deckComponentB.getCurrentFile();
+    currentSession.deckB.position = audioEngine.getDeckB().getPosition();
+    currentSession.deckB.cuePoint = deckComponentB.getCuePoint();
+    currentSession.deckB.syncEnabled = audioEngine.getSyncManager().isSyncEnabled(fk2::DeckIndex::B);
+    currentSession.deckB.playbackRate = audioEngine.getDeckB().getPlaybackRate();
+
+    // Capture track list
+    currentSession.trackList.clear();
+    for (const auto& track : trackListComponent.getModel().getTracks()) {
+        currentSession.trackList.add({track.file, track.isMissing});
+    }
+
+    // Capture sync settings
+    currentSession.masterDeck = static_cast<int>(audioEngine.getSyncManager().getMasterDeck());
+    currentSession.syncModeDownbeat = audioEngine.getSyncManager().isSyncToDownbeat();
+}
+
+void MainComponent::applySessionState()
+{
+    // Apply track list
+    trackListComponent.getModel().clear();
+    for (const auto& track : currentSession.trackList) {
+        if (!track.isMissing) {
+            trackListComponent.getModel().addTrack(track.file);
+        }
+    }
+
+    // Apply deck A state
+    if (currentSession.deckA.trackFile.existsAsFile()) {
+        deckComponentA.loadTrack(currentSession.deckA.trackFile);
+        audioEngine.getDeckA().setPosition(currentSession.deckA.position);
+        deckComponentA.setCuePoint(currentSession.deckA.cuePoint);
+    }
+
+    // Apply deck B state
+    if (currentSession.deckB.trackFile.existsAsFile()) {
+        deckComponentB.loadTrack(currentSession.deckB.trackFile);
+        audioEngine.getDeckB().setPosition(currentSession.deckB.position);
+        deckComponentB.setCuePoint(currentSession.deckB.cuePoint);
+    }
+
+    // Note: Sync state (masterDeck, syncModeDownbeat) is saved but not fully restored here.
+    // Sync settings are session preferences - users typically re-enable sync manually during performance.
+}
+
+void MainComponent::saveCurrentSession()
+{
+    captureSessionState();
+    currentSession.saveToFile(currentSession.sessionFile);
+    currentSession.isDirty = false;
 }

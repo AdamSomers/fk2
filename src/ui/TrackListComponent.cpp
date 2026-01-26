@@ -182,5 +182,6 @@ int TrackListComponent::getRowAtY(int y) const
         return 0;
 
     int row = adjustedY / kRowHeight;
-    return juce::jlimit(0, juce::jmax(0, model.getNumRows() - 1), row);
+    int numRows = const_cast<TrackListModel&>(model).getNumRows();
+    return juce::jlimit(0, juce::jmax(0, numRows - 1), row);
 }
