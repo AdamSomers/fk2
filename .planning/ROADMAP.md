@@ -19,7 +19,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 - [x] **Phase 5: Sync Engine** - Phase-locked tempo sync between decks
 - [x] **Phase 5.1: Refine Sync Features** - (INSERTED) Sync refinements discovered during Phase 5
 - [x] **Phase 5.2: Sample-Accurate Sync** - (INSERTED) Audio-rate sync to eliminate phasing artifacts
-- [ ] **Phase 6: Session Management** - Cue points, sidecar files, session save/load
+- [x] **Phase 6: Session Management** - Cue points, sidecar files, session save/load
 - [ ] **Phase 7: MIDI + Stability** - MIDI learn and comprehensive error handling
 
 ## Phase Details
@@ -154,11 +154,14 @@ Plans:
   3. User can load session from file with deck states restored
   4. Track metadata (BPM, cue, grid) persists in sidecar files (.fk2)
   5. User can add tracks via drag-drop and reorder/remove them from list
-**Plans**: TBD
+**Plans**: 5 plans in 3 waves
 
 Plans:
-- [ ] 06-01: TBD
-- [ ] 06-02: TBD
+- [x] 06-01-PLAN.md — Cue point data model and sidecar persistence
+- [x] 06-02-PLAN.md — Track list model and component with drag-drop
+- [x] 06-03-PLAN.md — Cue point UI (CUE button + waveform markers)
+- [x] 06-04-PLAN.md — Session model and JSON persistence
+- [x] 06-05-PLAN.md — Integration and human verification
 
 ### Phase 7: MIDI + Stability
 **Goal**: User can map hardware MIDI controllers and the app handles errors gracefully without crashing
@@ -192,9 +195,9 @@ Phases execute in numeric order: 1 -> 2 -> 3 -> 4 -> 5 -> 5.1 -> 5.2 -> 6 -> 7
 | 5. Sync Engine | 4/4 | Complete | 2026-01-23 |
 | 5.1 Refine Sync Features | 5/5 | Complete | 2026-01-24 |
 | 5.2 Sample-Accurate Sync | 3/3 | Complete | 2026-01-24 |
-| 6. Session Management | 0/TBD | Not started | - |
+| 6. Session Management | 5/5 | Complete | 2026-01-26 |
 | 7. MIDI + Stability | 0/TBD | Not started | - |
 
 ---
 *Roadmap created: 2026-01-22*
-*Last updated: 2026-01-24 - Phase 5.2 complete (sample-accurate sync verified)*
+*Last updated: 2026-01-26 - Phase 6 complete (5 plans)*

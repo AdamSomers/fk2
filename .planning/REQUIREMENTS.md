@@ -12,13 +12,13 @@ Requirements for initial release. Each maps to roadmap phases.
 - [x] **DECK-01**: User can load audio track into either deck
 - [x] **DECK-02**: User can play, pause, and stop playback on each deck
 - [x] **DECK-03**: User can adjust playback rate (pitch/speed) on each deck
-- [ ] **DECK-04**: User can set and recall cue point on each deck
+- [x] **DECK-04**: User can set and recall cue point on each deck
 - [x] **DECK-05**: Audio streams from disk (not loaded entirely into memory)
 
 ### Visual
 
 - [x] **VIS-01**: User sees waveform display with playhead for each deck
-- [ ] **VIS-02**: User sees beat grid overlay on waveform
+- [x] **VIS-02**: User sees beat grid overlay on waveform
 - [x] **VIS-03**: User sees current BPM adjusted for playback rate
 - [x] **VIS-04**: User sees elapsed and remaining time
 - [x] **VIS-05**: User sees level meters per deck with peak hold
@@ -26,10 +26,10 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Beat System
 
-- [ ] **BEAT-01**: BPM is detected automatically when track loads
-- [ ] **BEAT-02**: Beat grid is generated from detected BPM
-- [ ] **BEAT-03**: User can edit beat grid (move markers, adjust spacing)
-- [ ] **BEAT-04**: User can set downbeat (beat 1) position
+- [x] **BEAT-01**: BPM is detected automatically when track loads
+- [x] **BEAT-02**: Beat grid is generated from detected BPM
+- [x] **BEAT-03**: User can edit beat grid (move markers, adjust spacing)
+- [x] **BEAT-04**: User can set downbeat (beat 1) position
 
 ### Mixer
 
@@ -40,9 +40,9 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Sync
 
-- [ ] **SYNC-01**: User can toggle sync on a deck (slave to master tempo)
-- [ ] **SYNC-02**: User can designate which deck is tempo master
-- [ ] **SYNC-03**: Sync'd deck playback starts on master's next downbeat
+- [x] **SYNC-01**: User can toggle sync on a deck (slave to master tempo)
+- [x] **SYNC-02**: User can designate which deck is tempo master
+- [x] **SYNC-03**: Sync'd deck playback starts on master's next downbeat
 
 ### MIDI
 
@@ -51,11 +51,11 @@ Requirements for initial release. Each maps to roadmap phases.
 
 ### Session
 
-- [ ] **SESS-01**: User can save session to file (.fk2session)
-- [ ] **SESS-02**: User can load session from file
-- [ ] **SESS-03**: Sidecar files (.fk2) store track metadata (BPM, cue, grid)
-- [ ] **SESS-04**: User can add tracks via drag-drop (files or folders)
-- [ ] **SESS-05**: User can reorder and remove tracks from list
+- [x] **SESS-01**: User can save session to file (.fk2session)
+- [x] **SESS-02**: User can load session from file
+- [x] **SESS-03**: Sidecar files (.fk2) store track metadata (BPM, cue, grid)
+- [x] **SESS-04**: User can add tracks via drag-drop (files or folders)
+- [x] **SESS-05**: User can reorder and remove tracks from list
 
 ### Audio
 
@@ -124,32 +124,32 @@ Which phases cover which requirements. Updated during roadmap creation.
 | DECK-01 | Phase 1 | Complete |
 | DECK-02 | Phase 1 | Complete |
 | DECK-03 | Phase 1 | Complete |
-| DECK-04 | Phase 6 | Pending |
+| DECK-04 | Phase 6 | Complete |
 | DECK-05 | Phase 1 | Complete |
 | VIS-01 | Phase 3 | Complete |
-| VIS-02 | Phase 4 | Pending |
+| VIS-02 | Phase 4 | Complete |
 | VIS-03 | Phase 3 | Complete |
 | VIS-04 | Phase 3 | Complete |
 | VIS-05 | Phase 3 | Complete |
 | VIS-06 | Phase 3 | Complete |
-| BEAT-01 | Phase 4 | Pending |
-| BEAT-02 | Phase 4 | Pending |
-| BEAT-03 | Phase 4 | Pending |
-| BEAT-04 | Phase 4 | Pending |
+| BEAT-01 | Phase 4 | Complete |
+| BEAT-02 | Phase 4 | Complete |
+| BEAT-03 | Phase 4 | Complete |
+| BEAT-04 | Phase 4 | Complete |
 | MIX-01 | Phase 2 | Complete |
 | MIX-02 | Phase 2 | Deferred |
 | MIX-03 | Phase 2 | Complete |
 | MIX-04 | Phase 2 | Complete |
-| SYNC-01 | Phase 5 | Pending |
-| SYNC-02 | Phase 5 | Pending |
-| SYNC-03 | Phase 5 | Pending |
+| SYNC-01 | Phase 5 | Complete |
+| SYNC-02 | Phase 5 | Complete |
+| SYNC-03 | Phase 5 | Complete |
 | MIDI-01 | Phase 7 | Pending |
 | MIDI-02 | Phase 7 | Pending |
-| SESS-01 | Phase 6 | Pending |
-| SESS-02 | Phase 6 | Pending |
-| SESS-03 | Phase 6 | Pending |
-| SESS-04 | Phase 6 | Pending |
-| SESS-05 | Phase 6 | Pending |
+| SESS-01 | Phase 6 | Complete |
+| SESS-02 | Phase 6 | Complete |
+| SESS-03 | Phase 6 | Complete |
+| SESS-04 | Phase 6 | Complete |
+| SESS-05 | Phase 6 | Complete |
 | AUD-01 | Phase 1 | Complete |
 | AUD-02 | Phase 1 | Complete |
 | AUD-03 | Phase 1 | Complete |
@@ -167,4 +167,4 @@ Which phases cover which requirements. Updated during roadmap creation.
 
 ---
 *Requirements defined: 2026-01-22*
-*Last updated: 2026-01-23 after Phase 3 complete*
+*Last updated: 2026-01-26 after Phase 6 complete*
