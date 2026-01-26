@@ -75,6 +75,7 @@ private:
     // Session state
     fk2::Session currentSession;
     std::unique_ptr<juce::FileChooser> sessionChooser;
+    bool isApplyingSession = false;  // Flag to prevent auto-save during session load
 
     // Session management methods
     void newSession();

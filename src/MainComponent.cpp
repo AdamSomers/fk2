@@ -231,6 +231,10 @@ void MainComponent::loadTrackToAvailableDeck(const juce::File& file)
 
 void MainComponent::markSessionDirty()
 {
+    // Don't auto-save while loading a session (would corrupt the file)
+    if (isApplyingSession)
+        return;
+
     currentSession.isDirty = true;
     // Auto-save if session file exists
     if (currentSession.sessionFile.existsAsFile()) {
@@ -364,6 +368,9 @@ void MainComponent::captureSessionState()
 
 void MainComponent::applySessionState()
 {
+    // Prevent auto-save during session load (would corrupt the session file)
+    isApplyingSession = true;
+
     // Apply track list
     trackListComponent.getModel().clear();
     for (const auto& track : currentSession.trackList) {
@@ -385,6 +392,9 @@ void MainComponent::applySessionState()
         audioEngine.getDeckB().setPosition(currentSession.deckB.position);
         deckComponentB.setCuePoint(currentSession.deckB.cuePoint);
     }
+
+    // Re-enable auto-save now that session is fully loaded
+    isApplyingSession = false;
 
     // Note: Sync state (masterDeck, syncModeDownbeat) is saved but not fully restored here.
     // Sync settings are session preferences - users typically re-enable sync manually during performance.
