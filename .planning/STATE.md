@@ -5,23 +5,23 @@
 See: .planning/PROJECT.md (updated 2026-01-22)
 
 **Core value:** The app must never fail during a live performance
-**Current focus:** Phase 5.2 - Sample-Accurate Sync (COMPLETE)
+**Current focus:** Phase 6 - Session Management (IN PROGRESS)
 
 ## Current Position
 
-Phase: 5.2 of 7 (Sample-Accurate Sync)
-Plan: 3 of 3 in current phase
-Status: Phase complete
-Last activity: 2026-01-24 - Completed quick task 005: remove text labels under rate slider
+Phase: 6 of 7 (Session Management)
+Plan: 1 of 2 in current phase
+Status: In progress
+Last activity: 2026-01-26 - Completed 06-01-PLAN.md (Add Cue Point Field)
 
-Progress: [███████████████████░] 93% (27/29 plans)
+Progress: [████████████████████] 97% (28/29 plans)
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 26
-- Average duration: 6.8 min
-- Total execution time: ~177 min (incl. UAT iterations)
+- Total plans completed: 28
+- Average duration: 6.4 min
+- Total execution time: ~180 min (incl. UAT iterations)
 
 **By Phase:**
 
@@ -34,10 +34,11 @@ Progress: [███████████████████░] 93% (27
 | 05-sync-engine | 4 | ~17min | ~4min |
 | 05.1-refine-sync-features | 5 | ~60min | ~12min |
 | 05.2-sample-accurate-sync | 3 | ~51min | ~17min |
+| 06-session-management | 1 | 3min | 3min |
 
 **Recent Trend:**
-- Last 5 plans: ~45min, 3min, 3min, ~45min (verification w/ bug fixes)
-- Note: Phase 5.2 verification required iterative bug fixing (~45min)
+- Last 5 plans: 3min, 3min, ~45min (verification w/ bug fixes), 3min
+- Note: Phase 6 plan 01 was straightforward metadata extension
 
 *Updated after each plan completion*
 
@@ -126,6 +127,8 @@ Recent decisions affecting current work:
 - File sample rate (not output rate) for slave source position conversion
 - std::round() for all sample conversions to minimize truncation errors
 - UI thread pre-seek to prime BufferingAudioSource cache before audio callback trigger
+- Cue point default -1.0 means use first beat (sentinel value pattern)
+- Sidecar format version 2 for cue point field backward compatibility
 
 ### Pending Todos
 
@@ -133,7 +136,7 @@ Recent decisions affecting current work:
 
 ### Blockers/Concerns
 
-None - Phase 5.2 complete and verified. Sample-accurate sync eliminates audible phasing/flamming.
+None - Phase 6 in progress. Cue point data layer foundation complete.
 
 ### Roadmap Evolution
 
@@ -142,10 +145,10 @@ None - Phase 5.2 complete and verified. Sample-accurate sync eliminates audible 
 
 ## Session Continuity
 
-Last session: 2026-01-24
-Stopped at: Completed quick task 005
+Last session: 2026-01-26
+Stopped at: Completed 06-01-PLAN.md (Add Cue Point Field)
 Resume file: None
-Next: Phase 6 - Session Management
+Next: 06-02-PLAN.md (Cue Point UI and Behavior)
 
 ## Quick Tasks Completed
 
