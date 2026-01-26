@@ -636,6 +636,16 @@ void DeckComponent::saveCuePointToSidecar()
 }
 
 //==============================================================================
+void DeckComponent::setCuePoint(double seconds)
+{
+    cuePoint = seconds;
+    if (waveformView) {
+        waveformView->setCuePoint(cuePoint);
+    }
+    saveCuePointToSidecar();
+}
+
+//==============================================================================
 fk2::DeckIndex DeckComponent::getDeckIndex() const
 {
     return (deckId == DeckId::A) ? fk2::DeckIndex::A : fk2::DeckIndex::B;

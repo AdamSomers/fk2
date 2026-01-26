@@ -73,6 +73,12 @@ public:
     // Reset beat grid - re-runs BPM detection and clears sidecar
     void resetBeatGrid();
 
+    //==============================================================================
+    // Session state accessors
+    const juce::File& getCurrentFile() const { return currentFile; }
+    double getCuePoint() const { return cuePoint; }
+    void setCuePoint(double seconds);
+
 private:
     //==============================================================================
     void updatePlayingState();
