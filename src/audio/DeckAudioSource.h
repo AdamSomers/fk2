@@ -35,6 +35,7 @@ public:
     void setPosition(double seconds);
     void setPositionAndFlush(double seconds);  // Seek and flush resampler (for sync launch)
     void setPositionForLaunch(double seconds); // Seek only (for pre-seek before quantized launch)
+    void setCuePosition(double seconds);       // Set cue position - flushes on next audio block for accuracy
     double getPosition() const;
     double getLength() const;
     bool isPlaying() const;
@@ -112,6 +113,10 @@ private:
     // Lock-free synced playback rate (set by SyncManager)
     // When != 1.0, overrides manual playbackRate
     std::atomic<double> syncedPlaybackRate { 1.0 };
+
+    // Pending flush flag - set after cue seek, cleared after first audio block
+    // Ensures resampler is flushed on audio thread for sample-accurate cue positioning
+    std::atomic<bool> pendingResamplerFlush { false };
 
     // File metadata
     double fileSampleRate = 44100.0;

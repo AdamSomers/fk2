@@ -133,6 +133,19 @@ void DeckAudioSource::setPositionForLaunch(double seconds)
     transportSource.setPosition(seconds);
 }
 
+void DeckAudioSource::setCuePosition(double seconds)
+{
+    // Seek transport and set pending flush flag.
+    // The resampler will be flushed on the next audio callback.
+    // This ensures sample-accurate cue positioning:
+    // 1. Transport seeks to position (BufferingAudioSource begins filling)
+    // 2. On next getNextAudioBlock, resampler is flushed first
+    // 3. Audio is rendered from exact seeked position
+    // This matches how quantized launch achieves sample-accurate positioning.
+    transportSource.setPosition(seconds);
+    pendingResamplerFlush.store(true, std::memory_order_release);
+}
+
 double DeckAudioSource::getPosition() const
 {
     return transportSource.getCurrentPosition();
@@ -220,6 +233,15 @@ void DeckAudioSource::getNextAudioBlock(const juce::AudioSourceChannelInfo& buff
         // No file loaded or file being swapped - output silence
         bufferToFill.clearActiveBufferRegion();
         return;
+    }
+
+    // Check for pending resampler flush (from cue jump)
+    // This ensures sample-accurate positioning after cue seek.
+    // The flush must happen on audio thread AFTER transport is positioned
+    // to clear any stale data in the resampler's internal buffers.
+    if (pendingResamplerFlush.exchange(false, std::memory_order_acquire))
+    {
+        resampler->flushBuffers();
     }
 
     // Read current playback rates (lock-free atomic reads)

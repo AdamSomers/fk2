@@ -646,12 +646,10 @@ void DeckComponent::handleCueButton()
 
     if (isPlaying) {
         // Playing: jump to cue and pause
-        // CRITICAL: Pause FIRST, then seek. This ensures:
-        // 1. Audio thread stops reading from transport
-        // 2. Seek positions transport at exact cue point
-        // 3. flushBuffers() clears resampler state
-        // 4. Next play() starts fresh from cue point
-        // This avoids the latency from BufferingAudioSource read-ahead.
+        // Use setCuePosition which sets a pending flush flag.
+        // On next audio callback, the resampler will be flushed on the audio thread
+        // AFTER the transport has seeked, ensuring sample-accurate positioning.
+        // This matches how quantized launch achieves sample-accurate sync.
         deckAudioSource->pause();
         audioEngine->cancelQuantizedLaunch(getDeckIndex());
 
@@ -661,7 +659,7 @@ void DeckComponent::handleCueButton()
             targetPos = beatGrid->getFirstBeatTime();
         }
         if (targetPos >= 0.0) {
-            deckAudioSource->setPositionAndFlush(targetPos);
+            deckAudioSource->setCuePosition(targetPos);
         }
         updatePlayingState();
     } else {
