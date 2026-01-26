@@ -207,5 +207,7 @@ int TrackListComponent::getRowAtY(int y) const
 
     int row = adjustedY / kRowHeight;
     int numRows = const_cast<TrackListModel&>(model).getNumRows();
-    return juce::jlimit(0, juce::jmax(0, numRows - 1), row);
+    // Allow row == numRows for "append to end" position during drag
+    // This lets users drag a track to the end of the list
+    return juce::jlimit(0, juce::jmax(0, numRows), row);
 }
