@@ -64,6 +64,20 @@ void TrackListComponent::paint(juce::Graphics& g)
     }
 }
 
+void TrackListComponent::paintOverChildren(juce::Graphics& g)
+{
+    // Draw drag insertion indicator line during internal reorder
+    if (dragTargetRow >= 0)
+    {
+        // Calculate Y position for the insertion line
+        int y = kHeaderHeight + (dragTargetRow * kRowHeight);
+
+        // Draw a prominent blue horizontal line
+        g.setColour(juce::Colour(0xff4a90d9));
+        g.fillRect(0, y - 1, getWidth(), 3);  // 3px thick line
+    }
+}
+
 void TrackListComponent::resized()
 {
     table.setBounds(getLocalBounds());
@@ -130,6 +144,16 @@ void TrackListComponent::itemDragEnter(const SourceDetails& details)
 {
     dragTargetRow = getRowAtY(details.localPosition.y);
     repaint();
+}
+
+void TrackListComponent::itemDragMove(const SourceDetails& details)
+{
+    int newTargetRow = getRowAtY(details.localPosition.y);
+    if (newTargetRow != dragTargetRow)
+    {
+        dragTargetRow = newTargetRow;
+        repaint();
+    }
 }
 
 void TrackListComponent::itemDragExit(const SourceDetails& details)

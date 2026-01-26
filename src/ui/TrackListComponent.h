@@ -26,6 +26,7 @@ public:
 
     // Component interface
     void paint(juce::Graphics& g) override;
+    void paintOverChildren(juce::Graphics& g) override;
     void resized() override;
 
     // FileDragAndDropTarget interface (external files from OS)
@@ -37,6 +38,7 @@ public:
     // DragAndDropTarget interface (internal reordering)
     bool isInterestedInDragSource(const SourceDetails& details) override;
     void itemDragEnter(const SourceDetails& details) override;
+    void itemDragMove(const SourceDetails& details) override;
     void itemDragExit(const SourceDetails& details) override;
     void itemDropped(const SourceDetails& details) override;
 
