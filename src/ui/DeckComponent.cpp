@@ -93,6 +93,12 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
     resetBpmButton.onClick = [this]() { resetBeatGrid(); };
     addAndMakeVisible(resetBpmButton);
 
+    // Configure CUE button (dark red background)
+    cueButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff8b0000));
+    cueButton.setColour(juce::TextButton::textColourOffId, juce::Colours::white);
+    cueButton.onClick = [this]() { handleCueButton(); };
+    addAndMakeVisible(cueButton);
+
     // Wire BPMDisplay callback for manual Track Tempo changes
     bpmDisplay.onTrackTempoChanged = [this](double newBpm)
     {
@@ -239,12 +245,19 @@ void DeckComponent::loadTrack(const juce::File& file)
         // Set low confidence indicator (confidence < 0.7)
         bpmDisplay.setLowConfidence(metadata.bpmConfidence < 0.7);
 
+        // Load cue point from sidecar (or default to first beat)
+        cuePoint = metadata.cuePoint;
+        if (cuePoint < 0.0 && beatGrid && beatGrid->getBpm() > 0.0) {
+            cuePoint = beatGrid->getFirstBeatTime();
+        }
+
         // Update waveform view with loaded file
         if (waveformView != nullptr)
         {
             waveformView->setFile(file);
             waveformView->setTrackLength(deckAudioSource->getLength());
             waveformView->setBeatGrid(beatGrid.get());
+            waveformView->setCuePoint(cuePoint);
         }
 
         // Update time display with track length
@@ -405,12 +418,15 @@ void DeckComponent::resized()
 
     area.removeFromTop(gap);
 
-    // Transport row: sync button, play/pause button, and reset button
+    // Transport row: sync button, play/pause button, CUE button, and reset button
     auto transportRow = area.removeFromTop(transportHeight);
     constexpr int resetWidth = 50;
+    constexpr int cueWidth = 45;
     constexpr int syncWidth = 250;  // Increased for SYNC + Master + Bar toggle
     constexpr int playMaxWidth = 100;
     resetBpmButton.setBounds(transportRow.removeFromRight(resetWidth));
+    transportRow.removeFromRight(gap);
+    cueButton.setBounds(transportRow.removeFromRight(cueWidth));
     transportRow.removeFromRight(gap);
     syncButton.setBounds(transportRow.removeFromLeft(syncWidth));
     transportRow.removeFromLeft(gap);
@@ -567,6 +583,56 @@ void DeckComponent::saveCurrentBeatGrid()
 
     // Save to sidecar
     metadata.saveToFile(sidecarPath);
+}
+
+//==============================================================================
+void DeckComponent::handleCueButton()
+{
+    if (deckAudioSource == nullptr) return;
+
+    bool isPlaying = deckAudioSource->isPlaying();
+
+    if (isPlaying) {
+        // Playing: jump to cue and pause
+        if (cuePoint >= 0.0) {
+            deckAudioSource->setPosition(cuePoint);
+        } else if (beatGrid && beatGrid->getBpm() > 0.0) {
+            // Use first beat if no cue set
+            deckAudioSource->setPosition(beatGrid->getFirstBeatTime());
+        }
+        deckAudioSource->pause();
+        audioEngine->cancelQuantizedLaunch(getDeckIndex());
+        updatePlayingState();
+    } else {
+        // Paused: set cue at current position
+        double currentPos = deckAudioSource->getPosition();
+
+        // Snap to beat unless Cmd held
+        if (!juce::ModifierKeys::currentModifiers.isCommandDown() && beatGrid && beatGrid->getBpm() > 0.0) {
+            // Get nearest beat: convert to beat index and back to time
+            int nearestBeatIndex = beatGrid->getBeatIndexAtTime(currentPos);
+            currentPos = beatGrid->getBeatTimeAt(nearestBeatIndex);
+        }
+
+        cuePoint = currentPos;
+        saveCuePointToSidecar();
+
+        // Update waveform displays
+        if (waveformView) {
+            waveformView->setCuePoint(cuePoint);
+        }
+    }
+}
+
+//==============================================================================
+void DeckComponent::saveCuePointToSidecar()
+{
+    if (!currentFile.existsAsFile()) return;
+
+    auto sidecarFile = fk2::TrackMetadata::getSidecarPath(currentFile);
+    auto metadata = fk2::TrackMetadata::loadFromFile(sidecarFile);
+    metadata.cuePoint = cuePoint;
+    metadata.saveToFile(sidecarFile);
 }
 
 //==============================================================================

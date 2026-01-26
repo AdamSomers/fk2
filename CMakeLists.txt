@@ -77,6 +77,9 @@ target_sources(Fk2
         src/audio/SyncManager.cpp
         src/ui/SyncButton.h
         src/ui/SyncButton.cpp
+        # Phase 6: Session management
+        src/audio/Session.h
+        src/audio/Session.cpp
 )
 
 # Compile definitions

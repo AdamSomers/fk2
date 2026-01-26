@@ -120,6 +120,12 @@ private:
     double pendingLaunchMasterBeatTime = 0.0; // Master position to trigger at
     double pendingLaunchSlaveNextBeat = 0.0;  // Slave position to seek to
 
+    // Cue point state
+    juce::TextButton cueButton { "CUE" };
+    double cuePoint = -1.0;  // Current cue position (-1.0 = use first beat)
+    void handleCueButton();
+    void saveCuePointToSidecar();
+
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeckComponent)
 };
