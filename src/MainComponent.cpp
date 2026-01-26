@@ -393,11 +393,25 @@ void MainComponent::applySessionState()
         deckComponentB.setCuePoint(currentSession.deckB.cuePoint);
     }
 
+    // Apply sync settings (must be done AFTER tracks are loaded so beat grids exist)
+    auto& syncMgr = audioEngine.getSyncManager();
+
+    // Set master deck first (if any)
+    if (currentSession.masterDeck == 0) {
+        syncMgr.setMasterDeck(fk2::DeckIndex::A);
+    } else if (currentSession.masterDeck == 1) {
+        syncMgr.setMasterDeck(fk2::DeckIndex::B);
+    }
+
+    // Set sync enabled states
+    syncMgr.setSyncEnabled(fk2::DeckIndex::A, currentSession.deckA.syncEnabled);
+    syncMgr.setSyncEnabled(fk2::DeckIndex::B, currentSession.deckB.syncEnabled);
+
+    // Set sync mode (beat vs downbeat)
+    syncMgr.setSyncToDownbeat(currentSession.syncModeDownbeat);
+
     // Re-enable auto-save now that session is fully loaded
     isApplyingSession = false;
-
-    // Note: Sync state (masterDeck, syncModeDownbeat) is saved but not fully restored here.
-    // Sync settings are session preferences - users typically re-enable sync manually during performance.
 }
 
 void MainComponent::saveCurrentSession()
