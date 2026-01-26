@@ -22,8 +22,8 @@ struct TrackMetadata {
     bool bpmUserEdited = false;     ///< True if user manually entered BPM
     double bpmConfidence = 0.0;     ///< Detection confidence (0.0-1.0)
 
-    // Reserved for future phases
-    // std::vector<CuePoint> cuePoints;
+    // Cue point
+    double cuePoint = -1.0;         ///< Cue point position in seconds (-1.0 = use first beat)
 
     /**
      * Get sidecar file path for an audio file.
@@ -53,7 +53,7 @@ struct TrackMetadata {
 
 private:
     // Current sidecar format version
-    static constexpr int kFormatVersion = 1;
+    static constexpr int kFormatVersion = 2;
 };
 
 } // namespace fk2
