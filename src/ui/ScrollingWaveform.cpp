@@ -289,8 +289,10 @@ void ScrollingWaveform::drawBeatGrid(juce::Graphics& g)
         if (isDownbeat)
         {
             // Downbeat: 3px thick, bright white with high alpha
-            g.setColour(juce::Colours::white.withAlpha(0.9f));
-            g.fillRect(x - 1, bounds.getY(), 3, bounds.getHeight());
+            g.setColour(juce::Colours::white.withAlpha(1.0f));
+            g.drawVerticalLine(x,
+                               static_cast<float>(bounds.getY()),
+                               static_cast<float>(bounds.getBottom()));
         }
         else
         {
