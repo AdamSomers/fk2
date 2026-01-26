@@ -159,3 +159,11 @@ void WaveformView::timerCallback()
     overviewWaveform.setVisibleRange(scrollingWaveform.getVisibleStart(),
                                       scrollingWaveform.getVisibleEnd());
 }
+
+//==============================================================================
+void WaveformView::setCuePoint(double position)
+{
+    cuePoint = position;
+    overviewWaveform.setCuePoint(position);
+    scrollingWaveform.setCuePoint(position);
+}

@@ -53,6 +53,9 @@ public:
     // Phase 4: Set callback when BPM is adjusted via Shift+Cmd drag
     void setOnBpmAdjust(std::function<void(double)> callback);
 
+    // Phase 6: Set cue point for display (future: render cue marker on waveforms)
+    void setCuePoint(double position);
+
     //==============================================================================
     // Component interface
     void paint(juce::Graphics& g) override;
@@ -81,6 +84,7 @@ private:
 
     double currentPosition = 0.0;
     double trackLength = 0.0;
+    double cuePoint = -1.0;  // Phase 6: stored for future cue marker rendering
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(WaveformView)
