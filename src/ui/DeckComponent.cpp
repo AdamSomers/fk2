@@ -491,11 +491,23 @@ void DeckComponent::filesDropped(const juce::StringArray& files, int /*x*/, int 
 bool DeckComponent::isInterestedInDragSource(const SourceDetails& details)
 {
     // Accept drags from track list (format: "TrackListRow:N")
-    return details.description.toString().startsWith("TrackListRow:");
+    // BUT reject if deck is currently playing (don't interrupt playback)
+    if (!details.description.toString().startsWith("TrackListRow:"))
+        return false;
+
+    // Don't allow loading while playing
+    if (deckAudioSource != nullptr && deckAudioSource->isPlaying())
+        return false;
+
+    return true;
 }
 
 void DeckComponent::itemDragEnter(const SourceDetails& /*details*/)
 {
+    // Only show highlight if not playing (double-check in case state changed)
+    if (deckAudioSource != nullptr && deckAudioSource->isPlaying())
+        return;
+
     isDragOver = true;
     repaint();
 }
@@ -634,8 +646,15 @@ void DeckComponent::handleCueButton()
 
     if (isPlaying) {
         // Playing: jump to cue and pause
-        // Use setPositionAndFlush for sample-accurate positioning (same pattern as quantized launch)
-        // This ensures the resampler buffers are cleared so playback resumes exactly at cue point
+        // CRITICAL: Pause FIRST, then seek. This ensures:
+        // 1. Audio thread stops reading from transport
+        // 2. Seek positions transport at exact cue point
+        // 3. flushBuffers() clears resampler state
+        // 4. Next play() starts fresh from cue point
+        // This avoids the latency from BufferingAudioSource read-ahead.
+        deckAudioSource->pause();
+        audioEngine->cancelQuantizedLaunch(getDeckIndex());
+
         double targetPos = cuePoint;
         if (targetPos < 0.0 && beatGrid && beatGrid->getBpm() > 0.0) {
             // Use first beat if no cue set
@@ -644,8 +663,6 @@ void DeckComponent::handleCueButton()
         if (targetPos >= 0.0) {
             deckAudioSource->setPositionAndFlush(targetPos);
         }
-        deckAudioSource->pause();
-        audioEngine->cancelQuantizedLaunch(getDeckIndex());
         updatePlayingState();
     } else {
         // Paused: set cue at current position
