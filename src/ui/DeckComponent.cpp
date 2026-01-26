@@ -760,17 +760,43 @@ void DeckComponent::handlePlay()
                         targetBeatTime = nextBeatTime;  // Use next beat as normal
                     }
 
-                    // Calculate slave's next beat from current position using floor
-                    // The slave starts at its OWN next beat - this is correct DJ sync behavior.
+                    // Calculate slave's start beat from current position.
+                    // The slave starts at its OWN beat position - this is correct DJ sync behavior.
                     // The slave deck plays from its own position, just beat-matched to master tempo.
+                    //
+                    // CRITICAL: If slave is exactly ON a beat (e.g., at cue point), use THAT beat,
+                    // not the next one. Otherwise we get off-by-one beat error. Apply same
+                    // look-back tolerance as master calculation to handle floating-point edge cases.
                     double slaveStartPos;
                     if (beatGrid != nullptr && beatGrid->getBpm() > 0.0)
                     {
                         double slavePos = deckAudioSource->getPosition();
-                        double slaveBeatPeriod = 60.0 / beatGrid->getBpm();
-                        double slaveRelativePos = slavePos - beatGrid->getFirstBeatTime();
-                        int slaveCurrentBeat = static_cast<int>(std::floor(slaveRelativePos / slaveBeatPeriod));
-                        slaveStartPos = beatGrid->getBeatTimeAt(slaveCurrentBeat + 1);
+
+                        // Use rounding to find nearest beat (matches getBeatIndexAtTime behavior)
+                        int nearestBeatIndex = beatGrid->getBeatIndexAtTime(slavePos);
+                        double nearestBeatTime = beatGrid->getBeatTimeAt(nearestBeatIndex);
+
+                        // If we're within half a sample of a beat, we're "on" it - use that beat
+                        // This handles floating-point precision issues at beat boundaries
+                        double fileSampleRate = deckAudioSource->getFileSampleRate();
+                        double halfSampleTolerance = 0.5 / fileSampleRate;
+                        double distanceToNearestBeat = std::abs(slavePos - nearestBeatTime);
+
+                        if (distanceToNearestBeat <= halfSampleTolerance)
+                        {
+                            // We're exactly on a beat - start from this beat
+                            slaveStartPos = nearestBeatTime;
+                        }
+                        else if (slavePos < nearestBeatTime)
+                        {
+                            // We're before the nearest beat - that IS the next beat
+                            slaveStartPos = nearestBeatTime;
+                        }
+                        else
+                        {
+                            // We're past the nearest beat - next beat is one more
+                            slaveStartPos = beatGrid->getBeatTimeAt(nearestBeatIndex + 1);
+                        }
                     }
                     else
                     {
