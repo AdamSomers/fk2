@@ -10,11 +10,11 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 ## Current Position
 
 Phase: 6 of 7 (Session Management)
-Plan: 2 of 5 in current phase
+Plan: 3 of 5 in current phase
 Status: In progress
-Last activity: 2026-01-26 - Completed 06-02-PLAN.md (Track List UI)
+Last activity: 2026-01-26 - Completed 06-03-PLAN.md (CUE Button and Markers)
 
-Progress: [████████████████████] 97% (29/34 plans)
+Progress: [████████████████████] 97% (30/34 plans)
 
 ## Performance Metrics
 
@@ -34,7 +34,7 @@ Progress: [████████████████████] 97% (29
 | 05-sync-engine | 4 | ~17min | ~4min |
 | 05.1-refine-sync-features | 5 | ~60min | ~12min |
 | 05.2-sample-accurate-sync | 3 | ~51min | ~17min |
-| 06-session-management | 2 | 5min | 2.5min |
+| 06-session-management | 3 | 9min | 3min |
 
 **Recent Trend:**
 - Last 5 plans: 3min, ~45min, 3min, 2min
@@ -133,6 +133,9 @@ Recent decisions affecting current work:
 - Deck badge [A]/[B] prefix on filename in track list
 - Track list row height 24px for compact display
 - Only lossless formats in track list (.wav, .aiff, .aif, .flac)
+- CDJ-style cue: paused + CUE = set, playing + CUE = jump and pause
+- Beat snap by default for cue set, Cmd modifier bypasses snap
+- Cue marker: 2px red line with "CUE" label box
 
 ### Pending Todos
 
@@ -150,9 +153,9 @@ None - Phase 6 in progress. Cue point data layer foundation complete.
 ## Session Continuity
 
 Last session: 2026-01-26
-Stopped at: Completed 06-02-PLAN.md (Track List UI)
+Stopped at: Completed 06-03-PLAN.md (CUE Button and Markers)
 Resume file: None
-Next: 06-03-PLAN.md (Session Persistence)
+Next: 06-04-PLAN.md (Session Persistence)
 
 ## Quick Tasks Completed
 
