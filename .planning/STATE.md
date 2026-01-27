@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 Phase: 6 of 7 (Session Management)
 Plan: 5 of 5 in current phase
 Status: Phase 6 COMPLETE
-Last activity: 2026-01-26 - Completed 06-05-PLAN.md (Session UI Integration)
+Last activity: 2026-01-27 - Completed quick task 006: UI layout alignment
 
 Progress: [████████████████████] 100% (32/34 plans)
 
@@ -146,6 +146,8 @@ Recent decisions affecting current work:
 - isLoadingSession flag prevents auto-save during session load
 - setPositionAndFlush() for sample-accurate cue jumps (flushes resampler buffers)
 - Drag indicator line for track list reorder feedback
+- Fixed 336px deck height constant (kDeckHeight) for consistent layout
+- Decks+mixer fixed height, track list flex-grow for remaining space
 
 ### Pending Todos
 
@@ -176,3 +178,4 @@ Next: Phase 7 (Final Polish and Release Preparation)
 | 003 | Deck Level Meters Post-Fader | 2026-01-24 | Post-fader metering, -6dB default fader position |
 | 004 | Unity Faders + Constant Power Crossfader | 2026-01-25 | Unity gain defaults, cos/sin crossfader curve |
 | 005 | Remove Text Labels Under Rate Slider | 2026-01-24 | Removed bpmLabel from PitchFader, slider takes full height |
+| 006 | UI Layout Alignment | 2026-01-27 | Fixed mixer/deck alignment, track list flex-grow |
