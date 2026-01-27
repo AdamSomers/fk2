@@ -19,14 +19,9 @@ MainComponent::MainComponent()
     addAndMakeVisible(deckComponentB);
     addAndMakeVisible(mixerComponent);
 
-    // Add track list panel with resizable divider
+    // Add track list panel with cosmetic divider
     addAndMakeVisible(trackListComponent);
     addAndMakeVisible(resizerBar);
-
-    // Set up vertical layout (decks area + resizer + track list)
-    verticalLayout.setItemLayout(0, 200, -1.0, -0.75);  // Decks: min 200, default 75%
-    verticalLayout.setItemLayout(1, 5, 5, 5);            // Resizer: fixed 5px
-    verticalLayout.setItemLayout(2, 80, 400, -0.25);     // Track list: min 80, max 400, default 25%
 
     // Wire track list double-click to load on deck
     trackListComponent.getModel().onTrackDoubleClicked = [this](int /*row*/, const juce::File& file) {
@@ -120,19 +115,18 @@ void MainComponent::resized()
     topRow.removeFromRight(10);  // Right margin
     settingsButton.setBounds(topRow.removeFromRight(80).reduced(0, 5));
 
-    // Reserve space for track list and resizer at bottom
+    // Fixed-height decks+mixer area (aligns mixer bottom with deck bottom)
     constexpr int resizerHeight = 5;
-    trackListHeight = juce::jmax(80, juce::jmin(400, area.getHeight() / 4));
+    auto decksArea = area.removeFromTop(DeckComponent::kDeckHeight);
 
-    auto trackListArea = area.removeFromBottom(trackListHeight);
-    auto resizerArea = area.removeFromBottom(resizerHeight);
-    auto decksArea = area;  // Remaining space for decks
-
-    // Position resizer and track list
+    // Resizer bar (cosmetic divider)
+    auto resizerArea = area.removeFromTop(resizerHeight);
     resizerBar.setBounds(resizerArea);
-    trackListComponent.setBounds(trackListArea);
 
-    // Dual-deck layout: 40% Deck A | 20% Mixer | 40% Deck B
+    // Track list gets ALL remaining space (flex-grow behavior)
+    trackListComponent.setBounds(area);
+
+    // Dual-deck layout within decksArea: 40% Deck A | 20% Mixer | 40% Deck B
     auto deckAreaWidth = decksArea.getWidth();
     int deckWidth = static_cast<int>(deckAreaWidth * 0.4f);
     int mixerWidth = deckAreaWidth - (2 * deckWidth);

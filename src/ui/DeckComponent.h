@@ -39,6 +39,10 @@ class DeckComponent : public juce::Component,
 {
 public:
     //==============================================================================
+    // Fixed deck height (10 margin + 30 top + 5 gap + 145 waveform + 5 gap + 86 info + 5 gap + 40 transport + 10 margin)
+    static constexpr int kDeckHeight = 336;
+
+    //==============================================================================
     DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, DeckId id);
     ~DeckComponent() override = default;
 

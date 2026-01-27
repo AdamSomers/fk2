@@ -66,11 +66,9 @@ private:
     // Application properties for persistent settings
     juce::ApplicationProperties appProperties;
 
-    // Track list panel with resizable divider
+    // Track list panel with cosmetic divider
     TrackListComponent trackListComponent;
-    juce::StretchableLayoutManager verticalLayout;
-    juce::StretchableLayoutResizerBar resizerBar { &verticalLayout, 1, false };
-    int trackListHeight = 120;  // Persisted track list height
+    juce::Component resizerBar;  // Cosmetic divider between decks and track list
 
     // Session state
     fk2::Session currentSession;
