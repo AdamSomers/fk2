@@ -16,3 +16,6 @@ cmake-build-*/
 *.o
 *.a
 *.dylib
+
+# Claude Code local settings
+.claude/settings.local.json
