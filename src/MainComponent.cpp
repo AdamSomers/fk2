@@ -254,6 +254,10 @@ bool MainComponent::keyPressed(const juce::KeyPress& key)
             loadSession();
             return true;
         }
+        if (key.getKeyCode() == ',') {
+            showSettings();
+            return true;
+        }
     }
     return false;
 }
