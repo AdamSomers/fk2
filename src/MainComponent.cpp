@@ -110,8 +110,8 @@ void MainComponent::resized()
 {
     auto area = getLocalBounds();
 
-    // Settings button in top-right corner (smaller 15px header)
-    auto topRow = area.removeFromTop(15);
+    // Settings button in top-right corner (smaller 20px header)
+    auto topRow = area.removeFromTop(20);
     topRow.removeFromRight(10);  // Right margin
     settingsButton.setBounds(topRow.removeFromRight(60).reduced(0, 2));
 
