@@ -12,7 +12,7 @@ See: .planning/PROJECT.md (updated 2026-01-22)
 Phase: 6 of 7 (Session Management)
 Plan: 5 of 5 in current phase
 Status: Phase 6 COMPLETE
-Last activity: 2026-01-27 - Completed quick task 006: UI layout alignment
+Last activity: 2026-01-29 - Completed quick task 007: Smaller header + Settings menu
 
 Progress: [████████████████████] 100% (32/34 plans)
 
@@ -164,8 +164,8 @@ None - Phase 6 complete. Ready for Phase 7 (Final Polish and Release Preparation
 
 ## Session Continuity
 
-Last session: 2026-01-26
-Stopped at: Completed 06-05-PLAN.md (Session UI Integration) - Phase 6 COMPLETE
+Last session: 2026-01-29
+Stopped at: Completed quick task 007: Smaller header + Settings menu
 Resume file: None
 Next: Phase 7 (Final Polish and Release Preparation)
 
@@ -179,3 +179,4 @@ Next: Phase 7 (Final Polish and Release Preparation)
 | 004 | Unity Faders + Constant Power Crossfader | 2026-01-25 | Unity gain defaults, cos/sin crossfader curve |
 | 005 | Remove Text Labels Under Rate Slider | 2026-01-24 | Removed bpmLabel from PitchFader, slider takes full height |
 | 006 | UI Layout Alignment | 2026-01-27 | Fixed mixer/deck alignment, track list flex-grow |
+| 007 | Smaller Header + Settings Menu | 2026-01-29 | Header 40->15px, Settings in menu bar with Cmd+, |
