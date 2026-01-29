@@ -2,9 +2,17 @@
 #include "MainComponent.h"
 
 //==============================================================================
-class Fk2Application : public juce::JUCEApplication
+class Fk2Application : public juce::JUCEApplication,
+                       public juce::MenuBarModel
 {
 public:
+    //==============================================================================
+    // Command IDs for menu items
+    enum CommandIDs
+    {
+        showSettings = 1
+    };
+
     //==============================================================================
     Fk2Application() = default;
 
@@ -16,11 +24,57 @@ public:
     void initialise(const juce::String& /*commandLine*/) override
     {
         mainWindow = std::make_unique<MainWindow>(getApplicationName());
+
+        // Register the menu bar model for macOS app menu
+        juce::MenuBarModel::setMacMainMenu(this);
     }
 
     void shutdown() override
     {
+        // Clear the menu bar model
+        juce::MenuBarModel::setMacMainMenu(nullptr);
+
         mainWindow = nullptr;
+    }
+
+    //==============================================================================
+    // MenuBarModel implementation
+    juce::StringArray getMenuBarNames() override
+    {
+        return { "Fk2" };
+    }
+
+    juce::PopupMenu getMenuForIndex(int menuIndex, const juce::String& /*menuName*/) override
+    {
+        juce::PopupMenu menu;
+
+        if (menuIndex == 0)
+        {
+            // App menu - Settings item with Cmd+, shortcut
+            juce::PopupMenu::Item settingsItem;
+            settingsItem.itemID = showSettings;
+            settingsItem.text = "Settings...";
+            settingsItem.shortcutKeyDescription = juce::String(juce::CharPointer_UTF8("\xe2\x8c\x98")) + ",";
+            settingsItem.isEnabled = true;
+            menu.addItem(settingsItem);
+        }
+
+        return menu;
+    }
+
+    void menuItemSelected(int menuItemID, int /*topLevelMenuIndex*/) override
+    {
+        if (menuItemID == showSettings)
+        {
+            // Dispatch to MainComponent's showSettings
+            if (mainWindow != nullptr)
+            {
+                if (auto* mainComp = dynamic_cast<MainComponent*>(mainWindow->getContentComponent()))
+                {
+                    mainComp->showSettings();
+                }
+            }
+        }
     }
 
     //==============================================================================

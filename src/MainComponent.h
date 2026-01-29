@@ -43,9 +43,12 @@ public:
     void paint(juce::Graphics&) override;
     void resized() override;
 
+    //==============================================================================
+    // Settings dialog (public for menu bar access)
+    void showSettings();
+
 private:
     //==============================================================================
-    void showSettings();
     void loadPreferredDevice();
     void savePreferredDevice();
 
