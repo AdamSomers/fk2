@@ -110,10 +110,10 @@ void MainComponent::resized()
 {
     auto area = getLocalBounds();
 
-    // Settings button in top-right corner
-    auto topRow = area.removeFromTop(40);
+    // Settings button in top-right corner (smaller 15px header)
+    auto topRow = area.removeFromTop(15);
     topRow.removeFromRight(10);  // Right margin
-    settingsButton.setBounds(topRow.removeFromRight(80).reduced(0, 5));
+    settingsButton.setBounds(topRow.removeFromRight(60).reduced(0, 2));
 
     // Fixed-height decks+mixer area (aligns mixer bottom with deck bottom)
     constexpr int resizerHeight = 5;
