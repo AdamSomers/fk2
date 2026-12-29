@@ -111,6 +111,16 @@ private:
     juce::AudioBuffer<float> bufferB;
 
     //==============================================================================
+    // Spectral morph between the decks. While it runs, the decks are rendered ahead by
+    // its latency, so what comes out stays in time. Audio thread only.
+    MorphProcessor morph;
+    bool morphRunning = false;
+    int samplesSinceStopped = 0;
+
+    void renderDecks(int numSamples);
+    void renderMorph(int numSamples);
+
+    //==============================================================================
     // Previous gain values for ramping (avoid clicks)
     float prevGainA = 1.0f;
     float prevGainB = 1.0f;

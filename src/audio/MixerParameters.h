@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include "MorphProcessor.h"
 
 //==============================================================================
 /**
@@ -26,6 +27,9 @@ struct MixerParameters
     // Linear curve: at 0.0, both decks at 100%
     std::atomic<float> crossfader { 0.0f };
 
+    // What happens between the crossfader's ends
+    std::atomic<MorphMode> morphMode { MorphMode::fade };
+
     //==============================================================================
     // Convenience setters for UI thread
     void setVolumeA(float v) { volumeA.store(v, std::memory_order_relaxed); }
@@ -33,6 +37,7 @@ struct MixerParameters
     void setMuteA(bool m) { muteA.store(m, std::memory_order_relaxed); }
     void setMuteB(bool m) { muteB.store(m, std::memory_order_relaxed); }
     void setCrossfader(float c) { crossfader.store(c, std::memory_order_relaxed); }
+    void setMorphMode(MorphMode m) { morphMode.store(m, std::memory_order_relaxed); }
 
     //==============================================================================
     // Convenience getters for audio thread
@@ -41,4 +46,5 @@ struct MixerParameters
     bool getMuteA() const { return muteA.load(std::memory_order_relaxed); }
     bool getMuteB() const { return muteB.load(std::memory_order_relaxed); }
     float getCrossfader() const { return crossfader.load(std::memory_order_relaxed); }
+    MorphMode getMorphMode() const { return morphMode.load(std::memory_order_relaxed); }
 };

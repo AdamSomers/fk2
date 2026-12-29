@@ -49,6 +49,33 @@ MixerComponent::MixerComponent(MixerParameters* params, AudioEngine* engine)
     crossfaderSlider.setColour(juce::Slider::thumbColourId, juce::Colour(0xff6a6a6a));
     addAndMakeVisible(crossfaderSlider);
 
+    // What the crossfader does between its ends
+    const char* names[] = { "Fade", "Shape", "Glide" };
+    const char* tips[] = { "Only the levels change",
+                           "Each deck takes on the other's tone and movement",
+                           "Sustained tones slide towards the other deck's" };
+    for (int i = 0; i < 3; ++i)
+    {
+        auto& button = morphButtons[i];
+        button.setButtonText(names[i]);
+        button.setTooltip(tips[i]);
+        button.setClickingTogglesState(true);
+        button.setRadioGroupId(1);
+        button.setConnectedEdges((i > 0 ? juce::Button::ConnectedOnLeft : 0) | (i < 2 ? juce::Button::ConnectedOnRight : 0));
+        button.setToggleState(i == 0, juce::dontSendNotification);
+        button.setWantsKeyboardFocus(false);  // leave space bar and shortcuts with the decks
+        button.setMouseClickGrabsKeyboardFocus(false);
+        button.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1a1a1a));
+        button.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff4a6a8a));
+        button.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
+        button.onClick = [this, i]
+        {
+            if (morphButtons[i].getToggleState() && mixParams != nullptr)
+                mixParams->setMorphMode(static_cast<MorphMode>(i));
+        };
+        addAndMakeVisible(button);
+    }
+
     //--------------------------------------------------------------------------
     // Phase 3: Add level meters (all three: deck A, master, deck B)
     addAndMakeVisible(deckAMeter);
@@ -99,6 +126,12 @@ void MixerComponent::resized()
     // Crossfader anchored at bottom
     auto crossfaderArea = area.removeFromBottom(crossfaderHeight);
     crossfaderSlider.setBounds(crossfaderArea);
+
+    area.removeFromBottom(gap);
+    auto morphArea = area.removeFromBottom(20);
+    const int morphWidth = morphArea.getWidth() / 3;
+    for (auto& button : morphButtons)
+        button.setBounds(morphArea.removeFromLeft(morphWidth));
 
     area.removeFromBottom(gap);
 

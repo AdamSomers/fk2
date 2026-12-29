@@ -26,6 +26,9 @@ void AudioEngine::prepareToPlay(int samplesPerBlockExpected, double sampleRate)
     bufferA.setSize(2, samplesPerBlockExpected);
     bufferB.setSize(2, samplesPerBlockExpected);
 
+    morph.prepare(sampleRate);
+    morphRunning = false;
+
     // Initialize gain ramping state
     prevGainA = 1.0f;
     prevGainB = 1.0f;
@@ -243,23 +246,8 @@ void AudioEngine::updateSyncedRate(DeckAudioSource& deck, fk2::DeckIndex idx, do
 }
 
 //==============================================================================
-void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill)
+void AudioEngine::renderDecks(int numSamples)
 {
-    // CRITICAL: Lock-free audio thread
-    // - NO memory allocation
-    // - NO mutex/lock acquisition
-    // - Only atomic reads for parameters
-
-    const int numSamples = bufferToFill.numSamples;
-    const int numChannels = bufferToFill.buffer->getNumChannels();
-
-    // Ensure buffers are sized correctly (may differ from prepareToPlay)
-    if (bufferA.getNumSamples() < numSamples)
-    {
-        bufferA.setSize(2, numSamples, false, false, true);
-        bufferB.setSize(2, numSamples, false, false, true);
-    }
-
     const fk2::DeckIndex masterIdx = syncManager.getMasterDeck();
     const auto* master = masterIdx == fk2::DeckIndex::A ? &deckA
                        : masterIdx == fk2::DeckIndex::B ? &deckB : nullptr;
@@ -292,6 +280,65 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
 
     alignIfRequested(beatAlignA, deckA, fk2::DeckIndex::A, bufferA, numSamples);
     alignIfRequested(beatAlignB, deckB, fk2::DeckIndex::B, bufferB, numSamples);
+}
+
+void AudioEngine::renderMorph(int numSamples)
+{
+    const float position = (mixParams.getCrossfader() + 1.0f) * 0.5f;
+    morph.process(bufferA, bufferB, numSamples, mixParams.getMorphMode(), position,
+                  !mixParams.getMuteA() && mixParams.getVolumeA() > 0.001f,
+                  !mixParams.getMuteB() && mixParams.getVolumeB() > 0.001f);
+}
+
+//==============================================================================
+void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill)
+{
+    // CRITICAL: Lock-free audio thread
+    // - NO memory allocation
+    // - NO mutex/lock acquisition
+    // - Only atomic reads for parameters
+    juce::ScopedNoDenormals noDenormals;
+
+    const int numSamples = bufferToFill.numSamples;
+    const int numChannels = bufferToFill.buffer->getNumChannels();
+    if (numSamples <= 0)
+        return;
+
+    // Ensure buffers are sized correctly (may differ from prepareToPlay)
+    if (bufferA.getNumSamples() < numSamples)
+    {
+        bufferA.setSize(2, numSamples, false, false, true);
+        bufferB.setSize(2, numSamples, false, false, true);
+    }
+
+    const bool playing = deckA.isPlaying() || deckB.isPlaying();
+    if (!morphRunning && playing && mixParams.getMorphMode() != MorphMode::fade)
+    {
+        // Fill the morph's delay with the next few milliseconds of both decks, so
+        // switching it on (or pressing play with it on) doesn't shift the music.
+        morph.reset();
+        for (int left = morph.getLatency(); left > 0;)
+        {
+            const int n = juce::jmin(left, numSamples);
+            renderDecks(n);
+            renderMorph(n);
+            left -= n;
+        }
+        morphRunning = true;
+        samplesSinceStopped = 0;
+    }
+
+    renderDecks(numSamples);
+
+    if (morphRunning)
+    {
+        // Back on Fade the decks are still ahead, so keep the delay until both stop:
+        // dropping it mid-track would skip.
+        renderMorph(numSamples);
+        samplesSinceStopped = playing ? 0 : samplesSinceStopped + numSamples;
+        if (samplesSinceStopped > 2 * morph.getLatency())
+            morphRunning = false;
+    }
 
     // Read atomic parameters (lock-free)
     const float volA = mixParams.getVolumeA();

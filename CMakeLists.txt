@@ -35,6 +35,8 @@ target_sources(Fk2
         src/audio/AudioEngine.h
         src/audio/AudioEngine.cpp
         src/audio/MixerParameters.h
+        src/audio/MorphProcessor.h
+        src/audio/MorphProcessor.cpp
         src/audio/MeterLevels.h
         src/ui/TransportControls.h
         src/ui/TransportControls.cpp
@@ -103,6 +105,7 @@ target_link_libraries(Fk2
         juce::juce_audio_devices
         juce::juce_audio_formats
         juce::juce_audio_utils
+        juce::juce_dsp
         juce::juce_gui_basics
         juce::juce_gui_extra
     PUBLIC
