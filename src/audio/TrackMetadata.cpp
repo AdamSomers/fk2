@@ -6,6 +6,14 @@ juce::File TrackMetadata::getSidecarPath(const juce::File& audioFile) {
     return audioFile.getSiblingFile(audioFile.getFileNameWithoutExtension() + ".fk2");
 }
 
+void TrackMetadata::setDetected(const BpmResult& result) {
+    bpm = result.bpm;
+    bpmConfidence = result.confidence;
+    firstBeatTime = result.firstBeatTime;
+    downbeatPosition = 0;
+    bpmUserEdited = false;
+}
+
 TrackMetadata TrackMetadata::loadFromFile(const juce::File& sidecarFile) {
     TrackMetadata metadata;
 

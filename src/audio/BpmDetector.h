@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include <functional>
 
 namespace fk2 {
 
@@ -35,9 +36,10 @@ public:
      * Assumes one steady tempo for the whole track.
      *
      * @param reader The audio format reader to analyze (not owned)
+     * @param shouldStop Checked while reading; return true to give up and get an empty result
      * @return BpmResult with estimated BPM, confidence, and first beat time
      */
-    BpmResult analyze(juce::AudioFormatReader* reader);
+    BpmResult analyze(juce::AudioFormatReader* reader, const std::function<bool()>& shouldStop = {});
 
     /**
      * Snap to a whole or half BPM when the measurement is within 0.05 of one.

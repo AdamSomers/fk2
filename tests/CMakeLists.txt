@@ -12,7 +12,7 @@ foreach(src ${FK2_SOURCES})
     endif()
 endforeach()
 
-target_sources(Fk2Tests PRIVATE TestMain.cpp BeatTests.cpp SyncTests.cpp ${FK2_TEST_SOURCES})
+target_sources(Fk2Tests PRIVATE TestMain.cpp BeatTests.cpp SyncTests.cpp TrackListTests.cpp ${FK2_TEST_SOURCES})
 
 target_compile_definitions(Fk2Tests PRIVATE
     JUCE_WEB_BROWSER=0
@@ -35,4 +35,5 @@ target_link_libraries(Fk2Tests
 juce_generate_juce_header(Fk2Tests)
 
 add_test(NAME Beats COMMAND Fk2Tests Beats)
+add_test(NAME TrackList COMMAND Fk2Tests TrackList)
 add_test(NAME Sync COMMAND Fk2Tests Sync)

@@ -64,6 +64,8 @@ target_sources(Fk2
         src/ui/BPMDisplay.h
         src/ui/BPMDisplay.cpp
         # Phase 4: Beat detection and grid
+        src/audio/BackgroundAnalyzer.h
+        src/audio/BackgroundAnalyzer.cpp
         src/audio/BpmDetector.h
         src/audio/BpmDetector.cpp
         src/audio/TrackMetadata.h

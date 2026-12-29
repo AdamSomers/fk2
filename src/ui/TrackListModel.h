@@ -2,6 +2,7 @@
 
 #include <JuceHeader.h>
 #include <functional>
+#include "../audio/BackgroundAnalyzer.h"
 
 /**
  * TrackListModel - Data model for track list TableListBox
@@ -17,6 +18,7 @@ public:
         juce::String filename;
         double bpm = 0.0;
         double duration = 0.0;
+        bool isAnalyzing = false;  // BPM detection is queued or running
         bool isMissing = false;  // True if file doesn't exist
         int loadedOnDeck = -1;   // -1=none, 0=A, 1=B
     };
@@ -48,6 +50,9 @@ public:
     void setTrackLoadedOnDeck(const juce::File& file, int deckIndex);
     void clearDeckLoaded(int deckIndex);
 
+    // Show finished background analysis now (normally the message loop does this)
+    void deliverAnalysisResults() { analyzer.deliverResults(); }
+
     // Re-read a track's BPM from its sidecar file
     void refreshTrackMetadata(const juce::File& file);
 
@@ -61,11 +66,13 @@ public:
     std::function<void(int, juce::Point<int>)> onRightClick;
 
 private:
+    void analysisFinished(const juce::File& file, const fk2::BpmResult& result);
     static juce::String formatDuration(double seconds);
     static bool isLosslessAudioFile(const juce::File& file);
 
     juce::Array<TrackInfo> tracks;
     juce::TableListBox* table = nullptr;
+    fk2::BackgroundAnalyzer analyzer;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(TrackListModel)
 };

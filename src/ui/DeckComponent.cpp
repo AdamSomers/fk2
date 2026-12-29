@@ -230,7 +230,7 @@ void DeckComponent::loadTrack(const juce::File& file)
 
         // Load or detect BPM
         auto metadata = fk2::TrackMetadata::loadFromFile(fk2::TrackMetadata::getSidecarPath(file));
-        if (!metadata.hasValidBpm() || metadata.needsReanalysis())
+        if (metadata.needsAnalysis())
             metadata = analyzeTrack(file, metadata.cuePoint);
         applyBeatGrid(metadata);
 
@@ -295,10 +295,7 @@ fk2::TrackMetadata DeckComponent::analyzeTrack(const juce::File& file, double ex
 
     if (reader != nullptr)
     {
-        const auto result = fk2::BpmDetector().analyze(reader.get());
-        metadata.bpm = result.bpm;
-        metadata.bpmConfidence = result.confidence;
-        metadata.firstBeatTime = result.firstBeatTime;
+        metadata.setDetected(fk2::BpmDetector().analyze(reader.get()));
         metadata.saveToFile(fk2::TrackMetadata::getSidecarPath(file));
     }
 

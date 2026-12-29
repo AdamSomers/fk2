@@ -1,7 +1,6 @@
 #include "TestAudio.h"
 #include "../src/audio/AudioEngine.h"
 #include "../src/ui/DeckComponent.h"
-#include "../src/ui/TrackListModel.h"
 
 /** Two real decks driven by hand: deck A plays only on the left, deck B only on the right. */
 struct SyncTests : juce::UnitTest
@@ -187,14 +186,6 @@ struct SyncTests : juce::UnitTest
             stop = true;
             audio.join();
             expect (true);
-        }
-
-        beginTest ("a missing track stays in the list");
-        {
-            TrackListModel list;
-            list.addTrack (dir.getChildFile ("unplugged.wav"));
-            expectEquals (list.getNumRows(), 1);
-            if (auto* t = list.getTrack (0)) expect (t->isMissing);
         }
 
         dir.deleteRecursively();

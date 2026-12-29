@@ -1,6 +1,7 @@
 #pragma once
 
 #include <JuceHeader.h>
+#include "BpmDetector.h"
 
 namespace fk2 {
 
@@ -26,10 +27,13 @@ struct TrackMetadata {
     int version = 0;
 
     /**
-     * True if the BPM came from the old detector (before version 3), which misplaced the
-     * first beat, and nobody has corrected it by hand since.
+     * True if there is no BPM yet, or it came from the old detector (before version 3),
+     * which misplaced the first beat, and nobody has corrected it by hand since.
      */
-    bool needsReanalysis() const { return !bpmUserEdited && version < 3; }
+    bool needsAnalysis() const { return !hasValidBpm() || (!bpmUserEdited && version < 3); }
+
+    /** Replace the BPM and grid with a detector result. The cue point is kept. */
+    void setDetected(const BpmResult& result);
 
     // Cue point
     double cuePoint = -1.0;         ///< Cue point position in seconds (-1.0 = use first beat)

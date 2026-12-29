@@ -1,7 +1,12 @@
 #include "TrackListModel.h"
 #include "../audio/TrackMetadata.h"
 
-TrackListModel::TrackListModel() = default;
+TrackListModel::TrackListModel()
+{
+    analyzer.onResult = [this](const juce::File& file, const fk2::BpmResult& result) {
+        analysisFinished(file, result);
+    };
+}
 
 int TrackListModel::getNumRows()
 {
@@ -60,7 +65,9 @@ void TrackListModel::paintCell(juce::Graphics& g, int rowNumber, int columnId, i
         }
         case 2:  // BPM
         {
-            if (track.bpm > 0.0)
+            if (track.isAnalyzing)
+                text = "...";
+            else if (track.bpm > 0.0)
                 text = juce::String(track.bpm, 1);
             else
                 text = "--";
@@ -143,6 +150,7 @@ void TrackListModel::addTrack(const juce::File& file)
     info.isMissing = !file.existsAsFile();
 
     // Read duration from audio file
+    bool isReadable = false;
     juce::AudioFormatManager formatManager;
     formatManager.registerBasicFormats();
 
@@ -150,14 +158,19 @@ void TrackListModel::addTrack(const juce::File& file)
     {
         info.duration = static_cast<double>(reader->lengthInSamples) / reader->sampleRate;
         delete reader;
+        isReadable = true;
     }
 
     // Read BPM from sidecar file
     auto sidecar = fk2::TrackMetadata::getSidecarPath(file);
     auto metadata = fk2::TrackMetadata::loadFromFile(sidecar);
     info.bpm = metadata.bpm;
+    info.isAnalyzing = isReadable && metadata.needsAnalysis();
 
     tracks.add(info);
+
+    if (info.isAnalyzing)
+        analyzer.add(file);
 
     if (table != nullptr)
         table->updateContent();
@@ -182,6 +195,7 @@ void TrackListModel::removeTrack(int index)
 {
     if (index >= 0 && index < tracks.size())
     {
+        analyzer.cancel(tracks.getReference(index).file);
         tracks.remove(index);
 
         if (table != nullptr)
@@ -226,6 +240,7 @@ void TrackListModel::moveTrack(int fromIndex, int toIndex)
 
 void TrackListModel::clear()
 {
+    analyzer.cancelAll();
     tracks.clear();
 
     if (table != nullptr)
@@ -285,12 +300,44 @@ juce::String TrackListModel::formatDuration(double seconds)
     return juce::String(minutes) + ":" + juce::String(secs).paddedLeft('0', 2);
 }
 
+void TrackListModel::analysisFinished(const juce::File& file, const fk2::BpmResult& result)
+{
+    for (auto& track : tracks)
+    {
+        if (track.file != file)
+            continue;
+
+        // Read the sidecar again: the track may have been loaded or edited on a deck meanwhile
+        const auto sidecar = fk2::TrackMetadata::getSidecarPath(file);
+        auto metadata = fk2::TrackMetadata::loadFromFile(sidecar);
+        if (metadata.needsAnalysis())
+        {
+            metadata.setDetected(result);
+            if (metadata.hasValidBpm())
+                metadata.saveToFile(sidecar);
+        }
+
+        track.bpm = metadata.bpm;
+        track.isAnalyzing = false;
+    }
+
+    if (table != nullptr)
+        table->repaint();
+}
+
 void TrackListModel::refreshTrackMetadata(const juce::File& file)
 {
-    const auto bpm = fk2::TrackMetadata::loadFromFile(fk2::TrackMetadata::getSidecarPath(file)).bpm;
+    const auto metadata = fk2::TrackMetadata::loadFromFile(fk2::TrackMetadata::getSidecarPath(file));
     for (auto& track : tracks)
-        if (track.file == file)
-            track.bpm = bpm;
+    {
+        if (track.file == file && !metadata.needsAnalysis())
+        {
+            // A deck has analysed it already, so the queued analysis isn't needed
+            analyzer.cancel(file);
+            track.bpm = metadata.bpm;
+            track.isAnalyzing = false;
+        }
+    }
 
     if (table != nullptr)
         table->repaint();

@@ -12,7 +12,8 @@ namespace {
 constexpr int kHop = 64;  // envelope resolution in samples (about 1.5 ms at 44.1 kHz)
 
 /** How much louder each hop is than the one before it: high at the start of a hit. */
-std::vector<float> readOnsetEnvelope(juce::AudioFormatReader& reader, int64_t start, int64_t numSamples)
+std::vector<float> readOnsetEnvelope(juce::AudioFormatReader& reader, int64_t start, int64_t numSamples,
+                                       const std::function<bool()>& shouldStop = {})
 {
     constexpr int kChunk = kHop * 1024;
     juce::AudioBuffer<float> buffer(2, kChunk);
@@ -21,6 +22,8 @@ std::vector<float> readOnsetEnvelope(juce::AudioFormatReader& reader, int64_t st
 
     float smoothed = 0.0f;
     for (int64_t pos = 0; pos + kChunk <= numSamples; pos += kChunk) {
+        if (shouldStop && shouldStop())
+            return {};
         if (!reader.read(&buffer, 0, kChunk, start + pos, true, true))
             break;
 
@@ -54,7 +57,7 @@ std::complex<double> pulseAt(const std::vector<float>& onsets, double hopsPerSec
 
 } // namespace
 
-BpmResult BpmDetector::analyze(juce::AudioFormatReader* reader)
+BpmResult BpmDetector::analyze(juce::AudioFormatReader* reader, const std::function<bool()>& shouldStop)
 {
     if (reader == nullptr || reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0)
         return {};
@@ -65,7 +68,7 @@ BpmResult BpmDetector::analyze(juce::AudioFormatReader* reader)
     const int64_t start = std::min(total / 4, total - length);
     const double hopsPerSecond = sampleRate / kHop;
 
-    const auto onsets = readOnsetEnvelope(*reader, start, length);
+    const auto onsets = readOnsetEnvelope(*reader, start, length, shouldStop);
     double onsetSum = 0.0;
     for (const float onset : onsets)
         onsetSum += onset;
