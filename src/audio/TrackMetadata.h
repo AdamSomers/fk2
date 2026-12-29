@@ -22,6 +22,15 @@ struct TrackMetadata {
     bool bpmUserEdited = false;     ///< True if user manually entered BPM
     double bpmConfidence = 0.0;     ///< Detection confidence (0.0-1.0)
 
+    /** Format version of the file this was read from. 0 = no file. */
+    int version = 0;
+
+    /**
+     * True if the BPM came from the old detector (before version 3), which misplaced the
+     * first beat, and nobody has corrected it by hand since.
+     */
+    bool needsReanalysis() const { return !bpmUserEdited && version < 3; }
+
     // Cue point
     double cuePoint = -1.0;         ///< Cue point position in seconds (-1.0 = use first beat)
 
@@ -53,7 +62,7 @@ struct TrackMetadata {
 
 private:
     // Current sidecar format version
-    static constexpr int kFormatVersion = 2;
+    static constexpr int kFormatVersion = 3;
 };
 
 } // namespace fk2

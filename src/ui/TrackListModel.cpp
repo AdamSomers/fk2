@@ -285,17 +285,12 @@ juce::String TrackListModel::formatDuration(double seconds)
     return juce::String(minutes) + ":" + juce::String(secs).paddedLeft('0', 2);
 }
 
-void TrackListModel::refreshTrackMetadata(int index)
+void TrackListModel::refreshTrackMetadata(const juce::File& file)
 {
-    if (index < 0 || index >= tracks.size())
-        return;
-
-    auto& track = tracks.getReference(index);
-
-    // Re-read from sidecar
-    auto sidecar = fk2::TrackMetadata::getSidecarPath(track.file);
-    auto metadata = fk2::TrackMetadata::loadFromFile(sidecar);
-    track.bpm = metadata.bpm;
+    const auto bpm = fk2::TrackMetadata::loadFromFile(fk2::TrackMetadata::getSidecarPath(file)).bpm;
+    for (auto& track : tracks)
+        if (track.file == file)
+            track.bpm = bpm;
 
     if (table != nullptr)
         table->repaint();

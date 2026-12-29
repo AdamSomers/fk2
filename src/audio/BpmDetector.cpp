@@ -1,176 +1,172 @@
 #include "BpmDetector.h"
-#include "../../lib/minibpm/MiniBpm.h"
 
-#include <cmath>
 #include <algorithm>
+#include <cmath>
+#include <complex>
+#include <vector>
 
 namespace fk2 {
 
-BpmResult BpmDetector::analyze(juce::AudioFormatReader* reader) {
-    if (reader == nullptr) {
+namespace {
+
+constexpr int kHop = 64;  // envelope resolution in samples (about 1.5 ms at 44.1 kHz)
+
+/** How much louder each hop is than the one before it: high at the start of a hit. */
+std::vector<float> readOnsetEnvelope(juce::AudioFormatReader& reader, int64_t start, int64_t numSamples)
+{
+    constexpr int kChunk = kHop * 1024;
+    juce::AudioBuffer<float> buffer(2, kChunk);
+    std::vector<float> onsets;
+    onsets.reserve(static_cast<size_t>(numSamples / kHop));
+
+    float smoothed = 0.0f;
+    for (int64_t pos = 0; pos + kChunk <= numSamples; pos += kChunk) {
+        if (!reader.read(&buffer, 0, kChunk, start + pos, true, true))
+            break;
+
+        const float* left = buffer.getReadPointer(0);
+        const float* right = buffer.getReadPointer(reader.numChannels > 1 ? 1 : 0);
+        for (int hop = 0; hop < kChunk; hop += kHop) {
+            float energy = 0.0f;
+            for (int i = hop; i < hop + kHop; ++i)
+                energy += left[i] * left[i] + right[i] * right[i];
+
+            const float level = std::sqrt(energy / (2.0f * kHop));
+            onsets.push_back(std::max(0.0f, level - smoothed));
+            smoothed += 0.3f * (level - smoothed);
+        }
+    }
+    return onsets;
+}
+
+/** Strength and phase of a steady pulse at one tempo. */
+std::complex<double> pulseAt(const std::vector<float>& onsets, double hopsPerSecond, double bpm)
+{
+    const double step = -juce::MathConstants<double>::twoPi * bpm / 60.0 / hopsPerSecond;
+    const std::complex<double> rotation(std::cos(step), std::sin(step));
+    std::complex<double> phasor(1.0, 0.0), sum(0.0, 0.0);
+    for (const float onset : onsets) {
+        sum += static_cast<double>(onset) * phasor;
+        phasor *= rotation;
+    }
+    return sum;
+}
+
+} // namespace
+
+BpmResult BpmDetector::analyze(juce::AudioFormatReader* reader)
+{
+    if (reader == nullptr || reader->sampleRate <= 0.0 || reader->lengthInSamples <= 0)
         return {};
-    }
-
-    const auto sampleRate = static_cast<float>(reader->sampleRate);
-    const auto totalSamples = static_cast<int64_t>(reader->lengthInSamples);
-
-    // Limit analysis to first 60 seconds for memory optimization
-    const int64_t maxSamples = static_cast<int64_t>(kMaxAnalysisSeconds * sampleRate);
-    const int samplesToRead = static_cast<int>(std::min(totalSamples, maxSamples));
-
-    // Read into mono buffer (MiniBPM requires single channel)
-    juce::AudioBuffer<float> buffer(1, samplesToRead);
-
-    // Read left channel only (or mono if single channel source)
-    if (!reader->read(&buffer, 0, samplesToRead, 0, true, false)) {
-        return {};
-    }
-
-    // If stereo, we already only read left channel which is fine for tempo estimation
-
-    // Create MiniBPM estimator
-    breakfastquay::MiniBPM bpm(sampleRate);
-    bpm.setBPMRange(kMinBpm, kMaxBpm);
-
-    // Process the audio
-    double estimatedBpm = bpm.estimateTempoOfSamples(
-        buffer.getReadPointer(0), samplesToRead);
-
-    // Get candidates for confidence calculation
-    std::vector<double> candidates = bpm.getTempoCandidates();
-
-    // Calculate confidence
-    double conf = calculateConfidence(candidates);
-    bool lowConf = conf < kLowConfidenceThreshold;
-
-    // Find first beat position
-    double firstBeat = findFirstBeat(reader, estimatedBpm);
-
-    // Snap to nearest musical BPM value
-    double snappedBpm = snapToMusicalBpm(estimatedBpm);
-
-    return { snappedBpm, conf, lowConf, firstBeat };
-}
-
-double BpmDetector::snapToMusicalBpm(double rawBpm) {
-    // Most music is at whole BPMs (128, 140, 174) or occasionally halves (87.5, 174.5)
-    // Round to nearest 0.5, then check if close enough to a whole number
-
-    // Round to nearest 0.5
-    double snappedToHalf = std::round(rawBpm * 2.0) / 2.0;
-
-    // If the half value is very close to a whole number (within 0.1), use the whole
-    double nearestWhole = std::round(rawBpm);
-    if (std::abs(snappedToHalf - nearestWhole) < 0.1) {
-        return nearestWhole;
-    }
-
-    return snappedToHalf;
-}
-
-double BpmDetector::calculateConfidence(const std::vector<double>& candidates) {
-    // Single or no candidates = high confidence (clear result)
-    if (candidates.size() < 2) {
-        return 1.0;
-    }
-
-    // Compare top candidate to runner-up
-    double top = candidates[0];
-    double second = candidates[1];
-
-    // Check if second is likely a half/double tempo error
-    // These are problematic cases that should lower confidence
-    double ratio = (second > top) ? (second / top) : (top / second);
-    bool isHarmonicRelation = (std::abs(ratio - 2.0) < 0.1) || (std::abs(ratio - 0.5) < 0.05);
-
-    if (isHarmonicRelation) {
-        // Half/double relationship indicates tempo ambiguity
-        return 0.5;
-    }
-
-    // If difference is small (<2% of BPM), tempos are similar = lower confidence
-    // If difference is large (>10% of BPM), clear winner = high confidence
-    double diff = std::abs(top - second);
-    double avgBpm = (top + second) / 2.0;
-    double normalizedDiff = diff / avgBpm;
-
-    // Scale to 0-1 range: 0% diff -> 0.0, 10%+ diff -> 1.0
-    return juce::jlimit(0.0, 1.0, normalizedDiff * 10.0);
-}
-
-double BpmDetector::findFirstBeat(juce::AudioFormatReader* reader, double bpm) {
-    if (reader == nullptr || bpm <= 0.0) {
-        return 0.0;
-    }
 
     const double sampleRate = reader->sampleRate;
-    const int windowSizeSamples = 1024;
-    const int hopSizeSamples = 256;
+    const int64_t total = reader->lengthInSamples;
+    const int64_t length = std::min(total, static_cast<int64_t>(kMaxAnalysisSeconds * sampleRate));
+    const int64_t start = std::min(total / 4, total - length);
+    const double hopsPerSecond = sampleRate / kHop;
 
-    // Scan first 10 seconds
-    const int maxSamples = static_cast<int>(kFirstBeatSearchSeconds * sampleRate);
+    const auto onsets = readOnsetEnvelope(*reader, start, length);
+    double onsetSum = 0.0;
+    for (const float onset : onsets)
+        onsetSum += onset;
+    if (onsets.empty() || onsetSum <= 0.0)
+        return {};
 
-    juce::AudioBuffer<float> buffer(1, windowSizeSamples);
-    std::vector<float> energyProfile;
-    energyProfile.reserve(static_cast<size_t>(maxSamples / hopSizeSamples));
+    // Coarse search on a thinned-out envelope. The step is finer than the width of a
+    // tempo peak (60 / seconds analysed), so no tempo can fall between two steps.
+    constexpr int kThin = 8;
+    std::vector<float> thin(onsets.size() / kThin, 0.0f);
+    for (size_t i = 0; i < thin.size() * kThin; ++i)
+        thin[i / kThin] += onsets[i];
 
-    // Build energy profile
-    for (int startSample = 0;
-         startSample + windowSizeSamples < maxSamples &&
-         startSample + windowSizeSamples < static_cast<int>(reader->lengthInSamples);
-         startSample += hopSizeSamples)
-    {
-        buffer.clear();
-        reader->read(&buffer, 0, windowSizeSamples, startSample, true, false);
-        float energy = buffer.getRMSLevel(0, 0, windowSizeSamples);
-        energyProfile.push_back(energy);
+    constexpr double kCoarseStep = 0.2;
+    const int numSteps = static_cast<int>((kMaxBpm - kMinBpm) / kCoarseStep) + 1;
+    std::vector<double> strength(static_cast<size_t>(numSteps));
+    for (int i = 0; i < numSteps; ++i)
+        strength[static_cast<size_t>(i)] = std::abs(pulseAt(thin, hopsPerSecond / kThin, kMinBpm + i * kCoarseStep));
+
+    const auto best = std::max_element(strength.begin(), strength.end());
+    const double coarseBpm = kMinBpm + kCoarseStep * static_cast<double>(best - strength.begin());
+
+    // Fine search around the winner
+    double rawBpm = coarseBpm, bestStrength = 0.0;
+    for (double step : { 0.02, 0.002 }) {
+        const double centre = rawBpm;
+        for (int i = -10; i <= 10; ++i) {
+            const double bpm = centre + i * step;
+            const double s = std::abs(pulseAt(onsets, hopsPerSecond, bpm));
+            if (s > bestStrength) {
+                bestStrength = s;
+                rawBpm = bpm;
+            }
+        }
     }
+    const double bpm = snapToMusicalBpm(rawBpm);
 
-    if (energyProfile.empty()) {
-        return 0.0;
+    // Confidence: how far the winner stands above the best unrelated tempo
+    double runnerUp = 0.0;
+    for (int i = 0; i < numSteps; ++i) {
+        if (std::abs(kMinBpm + i * kCoarseStep - rawBpm) > 3.0)
+            runnerUp = std::max(runnerUp, strength[static_cast<size_t>(i)]);
     }
+    const double confidence = juce::jlimit(0.0, 1.0, 2.0 * (1.0 - runnerUp / *best));
 
-    // Establish thresholds
-    float maxEnergy = *std::max_element(energyProfile.begin(), energyProfile.end());
+    // Fold the envelope onto one beat. Hits that repeat every beat pile up, and the
+    // tallest pile is the kick.
+    const double hopsPerBeat = hopsPerSecond * 60.0 / bpm;
+    const int bins = std::max(1, static_cast<int>(hopsPerBeat));
+    std::vector<double> folded(static_cast<size_t>(bins), 0.0);
+    for (size_t i = 0; i < onsets.size(); ++i) {
+        const double phase = std::fmod(static_cast<double>(i), hopsPerBeat) / hopsPerBeat;
+        folded[static_cast<size_t>(std::min(bins - 1, static_cast<int>(phase * bins)))] += onsets[i];
+    }
+    const auto peak = std::max_element(folded.begin(), folded.end()) - folded.begin();
 
-    // Silence threshold: anything below 5% of max is considered silence
-    float silenceThreshold = maxEnergy * 0.05f;
-
-    // Transient threshold: significant spike is 30% of max
-    float transientThreshold = maxEnergy * 0.3f;
-
-    // Phase 1: Find first non-silent frame
-    size_t firstNonSilent = 0;
-    for (size_t i = 0; i < energyProfile.size(); ++i) {
-        if (energyProfile[i] > silenceThreshold) {
-            firstNonSilent = i;
+    // A hit spreads over a few bins. Walk back to where it starts.
+    auto attack = peak;
+    for (int back = 1; back < 8; ++back) {
+        const auto bin = (peak - back + bins) % bins;
+        if (folded[static_cast<size_t>(bin)] < 0.3 * folded[static_cast<size_t>(peak)])
             break;
-        }
+        attack = peak - back;
     }
 
-    // Phase 2: From first non-silent frame, find first significant transient
-    for (size_t i = firstNonSilent; i < energyProfile.size(); ++i) {
-        if (energyProfile[i] > transientThreshold) {
-            // Found first meaningful transient (likely the first kick)
-            double timeSeconds = (static_cast<double>(i) * hopSizeSamples) / sampleRate;
+    const double beatPeriod = 60.0 / bpm;
+    const double beatTime = static_cast<double>(start) / sampleRate
+                          + static_cast<double>(attack) / bins * beatPeriod;
 
-            // Quantize to beat grid
-            double beatPeriod = 60.0 / bpm;
-            double quantizedTime = std::round(timeSeconds / beatPeriod) * beatPeriod;
+    // Of all the beats on that grid, call the one nearest the first audible hit beat one
+    const double firstHit = findFirstTransient(reader);
+    double firstBeat = beatTime + std::round((firstHit - beatTime) / beatPeriod) * beatPeriod;
+    if (firstBeat < -0.005)
+        firstBeat += beatPeriod;
+    firstBeat = std::max(0.0, firstBeat);
 
-            // Ensure we don't return negative time
-            return std::max(0.0, quantizedTime);
-        }
+    return { bpm, confidence, confidence < kLowConfidenceThreshold, firstBeat };
+}
+
+double BpmDetector::snapToMusicalBpm(double rawBpm)
+{
+    const double nearestHalf = std::round(rawBpm * 2.0) / 2.0;
+    if (std::abs(rawBpm - nearestHalf) <= 0.05)
+        return nearestHalf;
+
+    return std::round(rawBpm * 100.0) / 100.0;
+}
+
+double BpmDetector::findFirstTransient(juce::AudioFormatReader* reader)
+{
+    const auto length = std::min(static_cast<int64_t>(reader->lengthInSamples),
+                                 static_cast<int64_t>(kFirstBeatSearchSeconds * reader->sampleRate));
+    const auto onsets = readOnsetEnvelope(*reader, 0, length);
+    if (onsets.empty())
+        return 0.0;
+
+    const float threshold = 0.3f * *std::max_element(onsets.begin(), onsets.end());
+    for (size_t i = 0; i < onsets.size(); ++i) {
+        if (onsets[i] > threshold)
+            return static_cast<double>(i) * kHop / reader->sampleRate;
     }
-
-    // Fallback: if no transient above threshold found, use first non-silent frame
-    if (firstNonSilent > 0) {
-        double timeSeconds = (static_cast<double>(firstNonSilent) * hopSizeSamples) / sampleRate;
-        double beatPeriod = 60.0 / bpm;
-        return std::max(0.0, std::round(timeSeconds / beatPeriod) * beatPeriod);
-    }
-
-    // Track starts immediately (no leading silence detected)
     return 0.0;
 }
 

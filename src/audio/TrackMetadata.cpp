@@ -29,9 +29,7 @@ TrackMetadata TrackMetadata::loadFromFile(const juce::File& sidecarFile) {
     metadata.bpmConfidence = json.getProperty("bpmConfidence", 0.0);
     metadata.cuePoint = json.getProperty("cuePoint", -1.0);
 
-    // Version field is read but not currently used for migration
-    // Future versions can check this to handle format changes
-    // int version = json.getProperty("version", 1);
+    metadata.version = json.getProperty("version", 1);
 
     return metadata;
 }

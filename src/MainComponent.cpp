@@ -45,6 +45,19 @@ MainComponent::MainComponent()
         return {};
     };
 
+    // Keep the track list's deck badges and BPMs current however a track was loaded
+    auto wireTrackEvents = [this](DeckComponent& deck, int deckIndex) {
+        deck.onTrackLoaded = [this, deckIndex](const juce::File& file) {
+            trackListComponent.getModel().setTrackLoadedOnDeck(file, deckIndex);
+            trackListComponent.getModel().refreshTrackMetadata(file);
+        };
+        deck.onTrackAnalysisChanged = [this](const juce::File& file) {
+            trackListComponent.getModel().refreshTrackMetadata(file);
+        };
+    };
+    wireTrackEvents(deckComponentA, 0);
+    wireTrackEvents(deckComponentB, 1);
+
     // Configure settings button
     settingsButton.onClick = [this]() { showSettings(); };
     settingsButton.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff2a2a2a));
@@ -215,10 +228,8 @@ void MainComponent::loadTrackToAvailableDeck(const juce::File& file)
     // Load to first non-playing deck, prefer A
     if (!audioEngine.getDeckA().isPlaying()) {
         deckComponentA.loadTrack(file);
-        trackListComponent.getModel().setTrackLoadedOnDeck(file, 0);
     } else if (!audioEngine.getDeckB().isPlaying()) {
         deckComponentB.loadTrack(file);
-        trackListComponent.getModel().setTrackLoadedOnDeck(file, 1);
     }
     // If both playing, do nothing (per spec)
 }
@@ -371,17 +382,17 @@ void MainComponent::applySessionState()
 
     // Apply track list
     trackListComponent.getModel().clear();
-    for (const auto& track : currentSession.trackList) {
-        if (!track.isMissing) {
-            trackListComponent.getModel().addTrack(track.file);
-        }
-    }
+    // Missing files stay in the list, greyed out. Dropping them here would let the next
+    // auto-save erase them for good, for example when a drive isn't plugged in yet.
+    for (const auto& track : currentSession.trackList)
+        trackListComponent.getModel().addTrack(track.file);
 
     // Apply deck A state
     if (currentSession.deckA.trackFile.existsAsFile()) {
         deckComponentA.loadTrack(currentSession.deckA.trackFile);
         audioEngine.getDeckA().setPosition(currentSession.deckA.position);
         deckComponentA.setCuePoint(currentSession.deckA.cuePoint);
+        deckComponentA.setPlaybackRate(currentSession.deckA.playbackRate);
     }
 
     // Apply deck B state
@@ -389,6 +400,7 @@ void MainComponent::applySessionState()
         deckComponentB.loadTrack(currentSession.deckB.trackFile);
         audioEngine.getDeckB().setPosition(currentSession.deckB.position);
         deckComponentB.setCuePoint(currentSession.deckB.cuePoint);
+        deckComponentB.setPlaybackRate(currentSession.deckB.playbackRate);
     }
 
     // Apply sync settings (must be done AFTER tracks are loaded so beat grids exist)

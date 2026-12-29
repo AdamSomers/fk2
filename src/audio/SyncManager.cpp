@@ -7,8 +7,6 @@ SyncManager::SyncManager()
     : masterDeck_(static_cast<int>(DeckIndex::None))
     , syncEnabledA_(false)
     , syncEnabledB_(false)
-    , beatGridA_(nullptr)
-    , beatGridB_(nullptr)
 {
 }
 
@@ -48,23 +46,27 @@ bool SyncManager::isSyncEnabled(DeckIndex deck) const
 
 void SyncManager::setBeatGrid(DeckIndex deck, const BeatGrid* grid)
 {
-    // Use release ordering to ensure grid contents are visible to readers
-    if (deck == DeckIndex::A) {
-        beatGridA_.store(grid, std::memory_order_release);
-    } else if (deck == DeckIndex::B) {
-        beatGridB_.store(grid, std::memory_order_release);
+    if (deck == DeckIndex::None)
+        return;
+
+    auto& values = (deck == DeckIndex::A) ? gridA_ : gridB_;
+    if (grid != nullptr) {
+        values.firstBeatTime.store(grid->getFirstBeatTime(), std::memory_order_relaxed);
+        values.downbeatPosition.store(grid->getDownbeatPosition(), std::memory_order_relaxed);
     }
+    values.bpm.store(grid != nullptr ? grid->getBpm() : 0.0, std::memory_order_release);
 }
 
-const BeatGrid* SyncManager::getBeatGrid(DeckIndex deck) const
+BeatGrid SyncManager::getBeatGrid(DeckIndex deck) const
 {
-    // Use acquire ordering to synchronize with release in setBeatGrid
-    if (deck == DeckIndex::A) {
-        return beatGridA_.load(std::memory_order_acquire);
-    } else if (deck == DeckIndex::B) {
-        return beatGridB_.load(std::memory_order_acquire);
-    }
-    return nullptr;
+    if (deck == DeckIndex::None)
+        return BeatGrid(0.0);
+
+    const auto& values = (deck == DeckIndex::A) ? gridA_ : gridB_;
+    const double bpm = values.bpm.load(std::memory_order_acquire);
+    return BeatGrid(bpm,
+                    values.firstBeatTime.load(std::memory_order_relaxed),
+                    values.downbeatPosition.load(std::memory_order_relaxed));
 }
 
 double SyncManager::getSyncedPlaybackRate(DeckIndex deck, double deckBaseBpm) const
@@ -86,12 +88,7 @@ double SyncManager::getSyncedPlaybackRate(DeckIndex deck, double deckBaseBpm) co
     }
 
     // Get master beat grid for BPM
-    const BeatGrid* masterGrid = getBeatGrid(master);
-    if (masterGrid == nullptr) {
-        return 1.0;
-    }
-
-    double masterBpm = masterGrid->getBpm();
+    double masterBpm = getBeatGrid(master).getBpm();
     if (masterBpm <= 0.0) {
         return 1.0;
     }
@@ -107,18 +104,14 @@ double SyncManager::getSyncedPlaybackRate(DeckIndex deck, double deckBaseBpm) co
 
 double SyncManager::getBeatPhase(DeckIndex deck, double positionSeconds) const
 {
-    const BeatGrid* grid = getBeatGrid(deck);
-    if (grid == nullptr) {
-        return 0.0;
-    }
-
-    double bpm = grid->getBpm();
+    const BeatGrid grid = getBeatGrid(deck);
+    double bpm = grid.getBpm();
     if (bpm <= 0.0) {
         return 0.0;
     }
 
     double beatPeriod = 60.0 / bpm;
-    double relativePosition = positionSeconds - grid->getFirstBeatTime();
+    double relativePosition = positionSeconds - grid.getFirstBeatTime();
     double phase = std::fmod(relativePosition / beatPeriod, 1.0);
 
     // Normalize negative phase to positive (0.0-1.0)
@@ -131,12 +124,8 @@ double SyncManager::getBeatPhase(DeckIndex deck, double positionSeconds) const
 
 double SyncManager::getBarPhase(DeckIndex deck, double positionSeconds) const
 {
-    const BeatGrid* grid = getBeatGrid(deck);
-    if (grid == nullptr) {
-        return 0.0;
-    }
-
-    double bpm = grid->getBpm();
+    const BeatGrid grid = getBeatGrid(deck);
+    double bpm = grid.getBpm();
     if (bpm <= 0.0) {
         return 0.0;
     }
@@ -145,8 +134,8 @@ double SyncManager::getBarPhase(DeckIndex deck, double positionSeconds) const
 
     // Account for downbeat position offset
     // downbeatPosition indicates which beat (0-3) is "beat 1"
-    double downbeatOffset = grid->getDownbeatPosition() * beatPeriod;
-    double relativePosition = positionSeconds - grid->getFirstBeatTime() + downbeatOffset;
+    double downbeatOffset = grid.getDownbeatPosition() * beatPeriod;
+    double relativePosition = positionSeconds - grid.getFirstBeatTime() - downbeatOffset;
 
     // Bar phase is 0.0-4.0 (4 beats per bar)
     double phase = std::fmod(relativePosition / beatPeriod, 4.0);
@@ -166,22 +155,18 @@ double SyncManager::getNextMasterDownbeat(double masterPosition) const
         return masterPosition;
     }
 
-    const BeatGrid* grid = getBeatGrid(master);
-    if (grid == nullptr) {
-        return masterPosition;
-    }
-
-    double bpm = grid->getBpm();
+    const BeatGrid grid = getBeatGrid(master);
+    double bpm = grid.getBpm();
     if (bpm <= 0.0) {
         return masterPosition;
     }
 
     // Get current beat index
-    int currentBeatIndex = grid->getBeatIndexAtTime(masterPosition);
+    int currentBeatIndex = grid.getBeatIndexAtOrBefore(masterPosition);
 
     // Downbeats occur at beat indices where (index - downbeatPosition) % 4 == 0
     // Find next downbeat index
-    int downbeatPosition = grid->getDownbeatPosition();
+    int downbeatPosition = grid.getDownbeatPosition();
 
     // Adjust current index to find next downbeat
     // We want the next beat index where (index % 4) == downbeatPosition
@@ -197,7 +182,7 @@ double SyncManager::getNextMasterDownbeat(double masterPosition) const
     }
 
     int nextDownbeatIndex = currentBeatIndex + beatsUntilDownbeat;
-    return grid->getBeatTimeAt(nextDownbeatIndex);
+    return grid.getBeatTimeAt(nextDownbeatIndex);
 }
 
 double SyncManager::getQuantizedStartPosition(double masterPosition, int /*slaveStartBeatIndex*/) const
@@ -228,15 +213,15 @@ double SyncManager::getNextMasterBeat(double masterPosition) const
         return masterPosition;
     }
 
-    const BeatGrid* grid = getBeatGrid(master);
-    if (grid == nullptr || grid->getBpm() <= 0.0) {
+    const BeatGrid grid = getBeatGrid(master);
+    if (grid.getBpm() <= 0.0) {
         return masterPosition;
     }
 
     // Get current beat index using floor-based calculation
-    int currentBeatIndex = grid->getBeatIndexAtTime(masterPosition);
+    int currentBeatIndex = grid.getBeatIndexAtOrBefore(masterPosition);
     // Return time of next beat
-    return grid->getBeatTimeAt(currentBeatIndex + 1);
+    return grid.getBeatTimeAt(currentBeatIndex + 1);
 }
 
 // =========================================================================
@@ -250,15 +235,15 @@ int64_t SyncManager::getNextMasterBeatSample(int64_t masterSamplePosition, doubl
         return masterSamplePosition;
     }
 
-    const BeatGrid* grid = getBeatGrid(master);
-    if (grid == nullptr || grid->getBpm() <= 0.0) {
+    const BeatGrid grid = getBeatGrid(master);
+    if (grid.getBpm() <= 0.0) {
         return masterSamplePosition;
     }
 
     // Get current beat index from sample position
-    int currentBeatIndex = grid->getBeatIndexAtSample(masterSamplePosition, sampleRate);
+    int currentBeatIndex = grid.getBeatIndexAtOrBefore(static_cast<double>(masterSamplePosition) / sampleRate);
     // Return sample position of next beat
-    return grid->getBeatSampleAt(currentBeatIndex + 1, sampleRate);
+    return grid.getBeatSampleAt(currentBeatIndex + 1, sampleRate);
 }
 
 int64_t SyncManager::getNextMasterDownbeatSample(int64_t masterSamplePosition, double sampleRate) const
@@ -268,17 +253,17 @@ int64_t SyncManager::getNextMasterDownbeatSample(int64_t masterSamplePosition, d
         return masterSamplePosition;
     }
 
-    const BeatGrid* grid = getBeatGrid(master);
-    if (grid == nullptr || grid->getBpm() <= 0.0) {
+    const BeatGrid grid = getBeatGrid(master);
+    if (grid.getBpm() <= 0.0) {
         return masterSamplePosition;
     }
 
     // Convert sample position to time for beat index calculation
     double masterTime = static_cast<double>(masterSamplePosition) / sampleRate;
-    int currentBeatIndex = grid->getBeatIndexAtTime(masterTime);
+    int currentBeatIndex = grid.getBeatIndexAtOrBefore(masterTime);
 
     // Find next downbeat index (same logic as getNextMasterDownbeat)
-    int downbeatPosition = grid->getDownbeatPosition();
+    int downbeatPosition = grid.getDownbeatPosition();
     int beatsIntoBar = (currentBeatIndex - downbeatPosition) % 4;
     if (beatsIntoBar < 0) {
         beatsIntoBar += 4;
@@ -290,7 +275,7 @@ int64_t SyncManager::getNextMasterDownbeatSample(int64_t masterSamplePosition, d
     }
 
     int nextDownbeatIndex = currentBeatIndex + beatsUntilDownbeat;
-    return grid->getBeatSampleAt(nextDownbeatIndex, sampleRate);
+    return grid.getBeatSampleAt(nextDownbeatIndex, sampleRate);
 }
 
 int64_t SyncManager::getQuantizedStartSample(int64_t masterSamplePosition, double sampleRate) const

@@ -48,6 +48,9 @@ public:
     void setTrackLoadedOnDeck(const juce::File& file, int deckIndex);
     void clearDeckLoaded(int deckIndex);
 
+    // Re-read a track's BPM from its sidecar file
+    void refreshTrackMetadata(const juce::File& file);
+
     // Set table reference for updates
     void setTable(juce::TableListBox* t) { table = t; }
 
@@ -59,7 +62,6 @@ public:
 
 private:
     static juce::String formatDuration(double seconds);
-    void refreshTrackMetadata(int index);
     static bool isLosslessAudioFile(const juce::File& file);
 
     juce::Array<TrackInfo> tracks;

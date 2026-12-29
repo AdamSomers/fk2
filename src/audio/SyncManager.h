@@ -40,7 +40,8 @@ public:
     void setSyncEnabled(DeckIndex deck, bool enabled);
     bool isSyncEnabled(DeckIndex deck) const;
 
-    // Beat grid references for phase calculations
+    // Copies the grid's values, so the caller may change or free it afterwards.
+    // Call again whenever the grid changes. nullptr clears the deck's grid.
     void setBeatGrid(DeckIndex deck, const BeatGrid* grid);
 
     /**
@@ -87,10 +88,10 @@ public:
     double getQuantizedStartPosition(double masterPosition, int slaveStartBeatIndex = 0) const;
 
     /**
-     * Get the beat grid for a deck.
-     * Returns nullptr if no grid is set.
+     * Get a copy of the beat grid for a deck. Safe on the audio thread.
+     * hasValidGrid() is false on the copy if no grid is set.
      */
-    const BeatGrid* getBeatGrid(DeckIndex deck) const;
+    BeatGrid getBeatGrid(DeckIndex deck) const;
 
     // Sync launch quantization: beat (fast) vs downbeat (musical)
     void setSyncToDownbeat(bool toDownbeat);
@@ -137,8 +138,13 @@ private:
     std::atomic<int> masterDeck_;           // Stored as int, cast to DeckIndex
     std::atomic<bool> syncEnabledA_;
     std::atomic<bool> syncEnabledB_;
-    std::atomic<const BeatGrid*> beatGridA_;
-    std::atomic<const BeatGrid*> beatGridB_;
+    struct GridValues {
+        std::atomic<double> bpm { 0.0 };  // 0 = no grid
+        std::atomic<double> firstBeatTime { 0.0 };
+        std::atomic<int> downbeatPosition { 0 };
+    };
+    GridValues gridA_;
+    GridValues gridB_;
     std::atomic<bool> syncToDownbeat_ { false };  // Default: next beat (fast), true = downbeat (musical)
 };
 

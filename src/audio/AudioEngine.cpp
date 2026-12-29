@@ -31,7 +31,7 @@ void AudioEngine::prepareToPlay(int samplesPerBlockExpected, double sampleRate)
     prevGainB = 1.0f;
 
     // Initialize master sample position tracking
-    masterAccumulatedSamples_.store(0, std::memory_order_relaxed);
+    masterAccumulatedSamples_.store(0.0, std::memory_order_relaxed);
 }
 
 void AudioEngine::releaseResources()
@@ -63,9 +63,7 @@ void AudioEngine::syncMasterSamplePosition(fk2::DeckIndex deck)
     {
         DeckAudioSource& masterDeck = (masterIdx == fk2::DeckIndex::A) ? deckA : deckB;
         double position = masterDeck.getPosition();
-        // Use rounding to minimize sample position error
-        int64_t samplePos = static_cast<int64_t>(std::round(position * currentSampleRate));
-        masterAccumulatedSamples_.store(samplePos, std::memory_order_relaxed);
+        masterAccumulatedSamples_.store(position * currentSampleRate, std::memory_order_relaxed);
     }
 }
 
@@ -76,13 +74,11 @@ void AudioEngine::resetMasterSamplePosition()
     fk2::DeckIndex masterIdx = syncManager.getMasterDeck();
     if (masterIdx == fk2::DeckIndex::A) {
         double pos = deckA.getPosition();
-        // Use rounding to minimize sample position error
-        masterAccumulatedSamples_.store(static_cast<int64_t>(std::round(pos * currentSampleRate)),
+        masterAccumulatedSamples_.store(pos * currentSampleRate,
                                         std::memory_order_relaxed);
     } else if (masterIdx == fk2::DeckIndex::B) {
         double pos = deckB.getPosition();
-        // Use rounding to minimize sample position error
-        masterAccumulatedSamples_.store(static_cast<int64_t>(std::round(pos * currentSampleRate)),
+        masterAccumulatedSamples_.store(pos * currentSampleRate,
                                         std::memory_order_relaxed);
     }
 }
@@ -99,6 +95,154 @@ bool AudioEngine::hasQuantizedLaunchPending(fk2::DeckIndex deck) const
     return state.pending.load(std::memory_order_relaxed);
 }
 
+//==============================================================================
+void AudioEngine::setSyncEnabled(fk2::DeckIndex deck, bool enabled)
+{
+    auto& source = (deck == fk2::DeckIndex::A) ? deckA : deckB;
+
+    if (!enabled && syncManager.isSyncEnabled(deck))
+        source.setPlaybackRate(source.getEffectivePlaybackRate());
+
+    syncManager.setSyncEnabled(deck, enabled);
+
+    if (enabled)
+        requestBeatAlign(deck);
+}
+
+void AudioEngine::setMasterDeck(fk2::DeckIndex deck)
+{
+    if (deck != fk2::DeckIndex::None && deck != syncManager.getMasterDeck())
+    {
+        auto& source = (deck == fk2::DeckIndex::A) ? deckA : deckB;
+        source.setPlaybackRate(source.getEffectivePlaybackRate());
+    }
+
+    syncManager.setMasterDeck(deck);
+    resetMasterSamplePosition();
+}
+
+void AudioEngine::requestBeatAlign(fk2::DeckIndex deck)
+{
+    if (deck != fk2::DeckIndex::None)
+        ((deck == fk2::DeckIndex::A) ? beatAlignA : beatAlignB).requested.store(true, std::memory_order_release);
+}
+
+void AudioEngine::alignIfRequested(BeatAlignState& state, DeckAudioSource& slave, fk2::DeckIndex slaveIdx,
+                                   juce::AudioBuffer<float>& slaveBuffer, int numSamples)
+{
+    if (state.fadeInNextBlock)
+    {
+        slaveBuffer.applyGainRamp(0, numSamples, 0.0f, 1.0f);
+        state.fadeInNextBlock = false;
+    }
+
+    if (!state.requested.exchange(false, std::memory_order_acquire))
+        return;
+
+    const auto masterIdx = syncManager.getMasterDeck();
+    if (masterIdx == fk2::DeckIndex::None || masterIdx == slaveIdx || !syncManager.isSyncEnabled(slaveIdx))
+        return;
+
+    auto& master = (masterIdx == fk2::DeckIndex::A) ? deckA : deckB;
+    const auto masterGrid = syncManager.getBeatGrid(masterIdx);
+    const auto slaveGrid = syncManager.getBeatGrid(slaveIdx);
+    if (!master.isPlaying() || !slave.isPlaying() || !masterGrid.hasValidGrid() || !slaveGrid.hasValidGrid())
+        return;
+
+    // Both decks have just rendered this block, so both positions are for the same moment.
+    // Always jump forward: that audio is already in the read-ahead buffer.
+    const bool toBar = syncManager.isSyncToDownbeat();
+    const double span = toBar ? 4.0 : 1.0;
+    auto beatsIn = [toBar](const fk2::BeatGrid& grid, double position)
+    {
+        return (position - grid.getFirstBeatTime()) * grid.getBpm() / 60.0
+             - (toBar ? grid.getDownbeatPosition() : 0);
+    };
+    const double slavePos = slave.getPosition();
+    double ahead = std::fmod(beatsIn(masterGrid, master.getPosition()) - beatsIn(slaveGrid, slavePos), span);
+    if (ahead < 0.0)
+        ahead += span;
+
+    const double secondsPerBeat = 60.0 / slaveGrid.getBpm();
+    constexpr double alreadyAligned = 0.001;  // seconds
+    if (ahead * secondsPerBeat < alreadyAligned || (span - ahead) * secondsPerBeat < alreadyAligned)
+        return;
+
+    double target = slavePos + ahead * secondsPerBeat;
+    if (target >= slave.getLength())
+        target -= span * secondsPerBeat;
+    if (target < 0.0)
+        return;
+
+    // Fade out what was just rendered and fade back in from the new position, so the jump doesn't click
+    slaveBuffer.applyGainRamp(0, numSamples, 1.0f, 0.0f);
+    slave.setPositionAndFlush(target);
+    state.fadeInNextBlock = true;
+}
+
+void AudioEngine::processQuantizedLaunch(QuantizedLaunchState& launch, DeckAudioSource& slave, fk2::DeckIndex slaveIdx,
+                                         juce::AudioBuffer<float>& slaveBuffer, int numSamples,
+                                         double masterStart, double masterRate, bool& launched)
+{
+    const auto masterIdx = syncManager.getMasterDeck();
+    if (masterIdx == fk2::DeckIndex::None || masterIdx == slaveIdx || masterRate <= 0.0
+        || !launch.pending.load(std::memory_order_acquire))
+        return;
+
+    const auto target = static_cast<double>(launch.masterTriggerSample.load(std::memory_order_relaxed));
+    const int64_t slaveStart = launch.slaveStartSample.load(std::memory_order_relaxed);
+
+    if (target >= masterStart + numSamples * masterRate)
+        return;  // not in this buffer yet
+
+    if (target >= masterStart)
+    {
+        // The trigger is inside this buffer: silence before it, slave audio from it
+        const int offset = juce::jlimit(0, numSamples - 1,
+                                        static_cast<int>(std::round((target - masterStart) / masterRate)));
+        slaveBuffer.clear(0, offset);
+
+        if (launch.slavePreSeeked.load(std::memory_order_relaxed))
+            // Already seeked by the UI thread, so the read-ahead buffer is warm
+            slave.getNextAudioBlockFromCurrentPosition(slaveBuffer, offset, numSamples - offset);
+        else
+            slave.getNextAudioBlockFrom(slaveBuffer, offset, numSamples - offset, slaveStart);
+
+        launched = true;
+    }
+    else
+    {
+        // The master has just passed the trigger: start now, further in by the same number
+        // of beats. The master's overshoot is in its own track time, so scale it by tempo.
+        const double slaveBpm = syncManager.getBeatGrid(slaveIdx).getBpm();
+        const double tempoRatio = slaveBpm > 0.0 ? syncManager.getBeatGrid(masterIdx).getBpm() / slaveBpm : 1.0;
+        const double overshoot = (masterStart - target) / currentSampleRate * tempoRatio;
+        slave.setPositionAndFlush(static_cast<double>(slaveStart) / slave.getFileSampleRate() + overshoot);
+    }
+
+    slave.play();
+    launch.pending.store(false, std::memory_order_relaxed);
+}
+
+void AudioEngine::updateSyncedRate(DeckAudioSource& deck, fk2::DeckIndex idx, double masterManualRate)
+{
+    if (!syncManager.isSyncEnabled(idx))
+    {
+        deck.setSyncedPlaybackRate(0.0);  // 0.0 = sync disabled, use manual rate
+    }
+    else if (syncManager.getMasterDeck() == idx)
+    {
+        deck.setSyncedPlaybackRate(deck.getPlaybackRate());  // the master defines the tempo
+    }
+    else
+    {
+        const auto grid = syncManager.getBeatGrid(idx);
+        if (grid.hasValidGrid())
+            deck.setSyncedPlaybackRate(syncManager.getSyncedPlaybackRate(idx, grid.getBpm()) * masterManualRate);
+    }
+}
+
+//==============================================================================
 void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferToFill)
 {
     // CRITICAL: Lock-free audio thread
@@ -116,197 +260,25 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         bufferB.setSize(2, numSamples, false, false, true);
     }
 
-    // ============================================================
-    // SAMPLE-ACCURATE QUANTIZED LAUNCH WITH SUB-BUFFER SPLITTING
-    // Check if any pending launches should trigger within this buffer.
-    // When trigger falls mid-buffer, pre-trigger portion is silence,
-    // post-trigger portion is slave audio from exact source position.
-    // ============================================================
-    fk2::DeckIndex masterIdx = syncManager.getMasterDeck();
+    const fk2::DeckIndex masterIdx = syncManager.getMasterDeck();
+    const auto* master = masterIdx == fk2::DeckIndex::A ? &deckA
+                       : masterIdx == fk2::DeckIndex::B ? &deckB : nullptr;
 
-    // Flags to track if we rendered audio during launch (skip normal getNextAudioBlock)
+    // Sync rates first, so a deck launched in this buffer starts at the right tempo
+    const double masterManualRate = master != nullptr ? master->getPlaybackRate() : 1.0;
+    updateSyncedRate(deckA, fk2::DeckIndex::A, masterManualRate);
+    updateSyncedRate(deckB, fk2::DeckIndex::B, masterManualRate);
+
+    // Start any deck waiting for a master beat that falls in this buffer
+    const double masterStart = masterAccumulatedSamples_.load(std::memory_order_relaxed);
+    const double masterRate = master != nullptr ? master->getEffectivePlaybackRate() : 1.0;
     bool deckALaunchedThisBuffer = false;
     bool deckBLaunchedThisBuffer = false;
-
-    // Get master sample position and accumulate samples for this buffer
-    int64_t masterSamplePos = masterAccumulatedSamples_.load(std::memory_order_relaxed);
-    double masterRate = 1.0;
-    if (masterIdx == fk2::DeckIndex::A) {
-        masterRate = deckA.getEffectivePlaybackRate();
-    } else if (masterIdx == fk2::DeckIndex::B) {
-        masterRate = deckB.getEffectivePlaybackRate();
-    }
-
-    // Calculate samples advanced this buffer (rate-adjusted)
-    int64_t samplesAdvanced = static_cast<int64_t>(numSamples * masterRate);
-    int64_t masterEndSample = masterSamplePos + samplesAdvanced;
-
-    // Process pending launch for deck A (if deck B is master)
-    if (quantizedLaunchA.pending.load(std::memory_order_acquire) && masterIdx == fk2::DeckIndex::B)
-    {
-        int64_t targetSample = quantizedLaunchA.masterTriggerSample.load(std::memory_order_relaxed);
-        int64_t slaveStartSample = quantizedLaunchA.slaveStartSample.load(std::memory_order_relaxed);
-        bool preSeeked = quantizedLaunchA.slavePreSeeked.load(std::memory_order_relaxed);
-
-        // Check if target sample falls within this buffer
-        if (masterSamplePos <= targetSample && targetSample < masterEndSample)
-        {
-            // SAMPLE-ACCURATE TRIGGER: Calculate exact offset within buffer
-            // Use rounding to minimize sample position error
-            int offsetInBuffer = static_cast<int>(std::round((targetSample - masterSamplePos) / masterRate));
-
-            // Clamp to valid range (defensive)
-            offsetInBuffer = juce::jlimit(0, numSamples - 1, offsetInBuffer);
-
-            // Clear the pre-trigger portion of deck A's buffer (silence before launch)
-            bufferA.clear(0, offsetInBuffer);
-
-            // Render slave deck audio starting at the trigger offset
-            int samplesToRender = numSamples - offsetInBuffer;
-            if (preSeeked)
-            {
-                // Slave was pre-seeked from UI thread - render from current position
-                // This avoids BufferingAudioSource cache miss that causes phase offset
-                deckA.getNextAudioBlockFromCurrentPosition(bufferA, offsetInBuffer, samplesToRender);
-            }
-            else
-            {
-                // Legacy path: seek on audio thread (may cause phase offset)
-                deckA.getNextAudioBlockFrom(bufferA, offsetInBuffer, samplesToRender, slaveStartSample);
-            }
-
-            // Mark deck as playing (for isPlaying() queries)
-            deckA.play();
-
-            deckALaunchedThisBuffer = true;
-            quantizedLaunchA.pending.store(false, std::memory_order_relaxed);
-        }
-        else if (masterSamplePos >= targetSample)
-        {
-            // Master already passed target - launch immediately with sample-accurate compensation
-            // masterSamplePos and targetSample are both in master-track-time samples at output sample rate
-            // The overshoot in track time (seconds) is: (masterSamplePos - targetSample) / currentSampleRate
-            // Convert to slave file samples by multiplying by slave's file sample rate
-            double overshootTimeSeconds = static_cast<double>(masterSamplePos - targetSample) / currentSampleRate;
-            int64_t overshootFileSamples = static_cast<int64_t>(std::round(overshootTimeSeconds * deckA.getFileSampleRate()));
-            int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
-
-            // Seek and flush resampler to avoid stale buffer data causing phase offset
-            // Note: "already passed" case MUST seek since we need to compensate for overshoot
-            deckA.setPositionAndFlush(static_cast<double>(compensatedStartSample) / deckA.getFileSampleRate());
-            deckA.play();
-            quantizedLaunchA.pending.store(false, std::memory_order_relaxed);
-        }
-    }
-
-    // Process pending launch for deck B (if deck A is master)
-    if (quantizedLaunchB.pending.load(std::memory_order_acquire) && masterIdx == fk2::DeckIndex::A)
-    {
-        int64_t targetSample = quantizedLaunchB.masterTriggerSample.load(std::memory_order_relaxed);
-        int64_t slaveStartSample = quantizedLaunchB.slaveStartSample.load(std::memory_order_relaxed);
-        bool preSeeked = quantizedLaunchB.slavePreSeeked.load(std::memory_order_relaxed);
-
-        // Check if target sample falls within this buffer
-        if (masterSamplePos <= targetSample && targetSample < masterEndSample)
-        {
-            // SAMPLE-ACCURATE TRIGGER: Calculate exact offset within buffer
-            // Use rounding to minimize sample position error
-            int offsetInBuffer = static_cast<int>(std::round((targetSample - masterSamplePos) / masterRate));
-
-            // Clamp to valid range (defensive)
-            offsetInBuffer = juce::jlimit(0, numSamples - 1, offsetInBuffer);
-
-            // Clear the pre-trigger portion of deck B's buffer (silence before launch)
-            bufferB.clear(0, offsetInBuffer);
-
-            // Render slave deck audio starting at the trigger offset
-            int samplesToRender = numSamples - offsetInBuffer;
-            if (preSeeked)
-            {
-                // Slave was pre-seeked from UI thread - render from current position
-                // This avoids BufferingAudioSource cache miss that causes phase offset
-                deckB.getNextAudioBlockFromCurrentPosition(bufferB, offsetInBuffer, samplesToRender);
-            }
-            else
-            {
-                // Legacy path: seek on audio thread (may cause phase offset)
-                deckB.getNextAudioBlockFrom(bufferB, offsetInBuffer, samplesToRender, slaveStartSample);
-            }
-
-            // Mark deck as playing (for isPlaying() queries)
-            deckB.play();
-
-            deckBLaunchedThisBuffer = true;
-            quantizedLaunchB.pending.store(false, std::memory_order_relaxed);
-        }
-        else if (masterSamplePos >= targetSample)
-        {
-            // Master already passed target - launch immediately with sample-accurate compensation
-            // masterSamplePos and targetSample are both in master-track-time samples at output sample rate
-            // The overshoot in track time (seconds) is: (masterSamplePos - targetSample) / currentSampleRate
-            // Convert to slave file samples by multiplying by slave's file sample rate
-            double overshootTimeSeconds = static_cast<double>(masterSamplePos - targetSample) / currentSampleRate;
-            int64_t overshootFileSamples = static_cast<int64_t>(std::round(overshootTimeSeconds * deckB.getFileSampleRate()));
-            int64_t compensatedStartSample = slaveStartSample + overshootFileSamples;
-
-            // Seek and flush resampler to avoid stale buffer data causing phase offset
-            // Note: "already passed" case MUST seek since we need to compensate for overshoot
-            deckB.setPositionAndFlush(static_cast<double>(compensatedStartSample) / deckB.getFileSampleRate());
-            deckB.play();
-            quantizedLaunchB.pending.store(false, std::memory_order_relaxed);
-        }
-    }
-
-    // Update accumulated samples for next callback
-    masterAccumulatedSamples_.store(masterEndSample, std::memory_order_relaxed);
-
-    // Calculate and apply sync rates before getting audio
-    // Sync rate must account for master's manual pitch rate
-    // (masterIdx already declared above for quantized launch)
-    double masterManualRate = 1.0;
-
-    // Get master's manual pitch rate if there's a master
-    if (masterIdx == fk2::DeckIndex::A) {
-        masterManualRate = deckA.getPlaybackRate();
-    } else if (masterIdx == fk2::DeckIndex::B) {
-        masterManualRate = deckB.getPlaybackRate();
-    }
-
-    // Deck A sync rate calculation
-    if (syncManager.isSyncEnabled(fk2::DeckIndex::A)) {
-        if (masterIdx == fk2::DeckIndex::A) {
-            // Master deck: use manual rate (deck defines tempo)
-            deckA.setSyncedPlaybackRate(deckA.getPlaybackRate());
-        } else {
-            const auto* gridA = syncManager.getBeatGrid(fk2::DeckIndex::A);
-            if (gridA != nullptr && gridA->getBpm() > 0.0) {
-                // Slave deck: match master's effective tempo
-                double baseSyncRate = syncManager.getSyncedPlaybackRate(fk2::DeckIndex::A, gridA->getBpm());
-                // Include master's manual pitch adjustment
-                deckA.setSyncedPlaybackRate(baseSyncRate * masterManualRate);
-            }
-        }
-    } else {
-        deckA.setSyncedPlaybackRate(0.0);  // 0.0 = sync disabled, use manual rate
-    }
-
-    // Deck B sync rate calculation
-    if (syncManager.isSyncEnabled(fk2::DeckIndex::B)) {
-        if (masterIdx == fk2::DeckIndex::B) {
-            // Master deck: use manual rate (deck defines tempo)
-            deckB.setSyncedPlaybackRate(deckB.getPlaybackRate());
-        } else {
-            const auto* gridB = syncManager.getBeatGrid(fk2::DeckIndex::B);
-            if (gridB != nullptr && gridB->getBpm() > 0.0) {
-                // Slave deck: match master's effective tempo
-                double baseSyncRate = syncManager.getSyncedPlaybackRate(fk2::DeckIndex::B, gridB->getBpm());
-                // Include master's manual pitch adjustment
-                deckB.setSyncedPlaybackRate(baseSyncRate * masterManualRate);
-            }
-        }
-    } else {
-        deckB.setSyncedPlaybackRate(0.0);  // 0.0 = sync disabled, use manual rate
-    }
+    processQuantizedLaunch(quantizedLaunchA, deckA, fk2::DeckIndex::A, bufferA, numSamples,
+                           masterStart, masterRate, deckALaunchedThisBuffer);
+    processQuantizedLaunch(quantizedLaunchB, deckB, fk2::DeckIndex::B, bufferB, numSamples,
+                           masterStart, masterRate, deckBLaunchedThisBuffer);
+    masterAccumulatedSamples_.store(masterStart + numSamples * masterRate, std::memory_order_relaxed);
 
     // Get audio from both decks into pre-allocated buffers
     // Skip decks that were launched this buffer (audio already rendered by getNextAudioBlockFrom)
@@ -317,6 +289,9 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         deckA.getNextAudioBlock(infoA);
     if (!deckBLaunchedThisBuffer)
         deckB.getNextAudioBlock(infoB);
+
+    alignIfRequested(beatAlignA, deckA, fk2::DeckIndex::A, bufferA, numSamples);
+    alignIfRequested(beatAlignB, deckB, fk2::DeckIndex::B, bufferB, numSamples);
 
     // Read atomic parameters (lock-free)
     const float volA = mixParams.getVolumeA();

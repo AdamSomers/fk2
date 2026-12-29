@@ -15,7 +15,7 @@ struct BpmResult {
 };
 
 /**
- * BPM detector wrapper around MiniBPM library.
+ * BPM and first-beat detector for steady 4/4 music.
  *
  * Usage:
  *   BpmDetector detector;
@@ -30,9 +30,9 @@ public:
 
     /**
      * Analyze audio for BPM estimation.
-     * Reads first 60 seconds into mono buffer for memory optimization.
-     * This is a blocking operation - call from message thread during file load.
-     * Result is snapped to nearest musical BPM (whole number or 0.5).
+     * Reads up to two minutes, starting a quarter of the way in for longer tracks so a
+     * beatless intro does not decide the tempo. Blocking - call off the audio thread.
+     * Assumes one steady tempo for the whole track.
      *
      * @param reader The audio format reader to analyze (not owned)
      * @return BpmResult with estimated BPM, confidence, and first beat time
@@ -40,37 +40,27 @@ public:
     BpmResult analyze(juce::AudioFormatReader* reader);
 
     /**
-     * Snap raw BPM to nearest musical value.
-     * Most music is produced at whole BPMs (128, 140, 174) or halves (87.5).
-     * Rounds to nearest 0.5 if within tolerance, otherwise to nearest integer.
-     *
-     * @param rawBpm The raw detected BPM
-     * @return Snapped BPM value
+     * Snap to a whole or half BPM when the measurement is within 0.05 of one.
+     * Otherwise keep the measured value to two decimals, so tracks that really are
+     * at an odd tempo do not drift.
      */
     static double snapToMusicalBpm(double rawBpm);
 
 private:
     /**
-     * Derive confidence from getTempoCandidates() spread.
-     * High confidence = clear winner, low confidence = ambiguous candidates.
+     * Time of the first clearly audible hit in the first 10 seconds.
      */
-    double calculateConfidence(const std::vector<double>& candidates);
-
-    /**
-     * Find first beat position using energy spike detection in first 10 seconds.
-     * Returns time in seconds.
-     */
-    double findFirstBeat(juce::AudioFormatReader* reader, double bpm);
+    double findFirstTransient(juce::AudioFormatReader* reader);
 
     // DJ music BPM range
-    static constexpr float kMinBpm = 55.0f;
-    static constexpr float kMaxBpm = 190.0f;
+    static constexpr double kMinBpm = 55.0;
+    static constexpr double kMaxBpm = 190.0;
 
     // Low confidence threshold
     static constexpr double kLowConfidenceThreshold = 0.7;
 
-    // Maximum samples to analyze (60 seconds at any sample rate)
-    static constexpr double kMaxAnalysisSeconds = 60.0;
+    // Longest stretch of audio to analyze
+    static constexpr double kMaxAnalysisSeconds = 120.0;
 
     // First beat detection window (10 seconds)
     static constexpr double kFirstBeatSearchSeconds = 10.0;

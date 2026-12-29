@@ -35,7 +35,8 @@ enum class DeckId { A, B };
 class DeckComponent : public juce::Component,
                       public juce::FileDragAndDropTarget,
                       public juce::DragAndDropTarget,
-                      public juce::Timer
+                      public juce::Timer,
+                      private fk2::BeatGrid::Listener
 {
 public:
     //==============================================================================
@@ -90,16 +91,24 @@ public:
     const juce::File& getCurrentFile() const { return currentFile; }
     double getCuePoint() const { return cuePoint; }
     void setCuePoint(double seconds);
+    void setPlaybackRate(double rate);  // moves the pitch fader too; turns sync off
 
     //==============================================================================
     // Callback for retrieving track files from track list (set by MainComponent)
     std::function<juce::File(int)> onGetTrackFile;
+
+    // Called when a track has loaded, and when its BPM or grid changes
+    std::function<void(const juce::File&)> onTrackLoaded;
+    std::function<void(const juce::File&)> onTrackAnalysisChanged;
 
 private:
     //==============================================================================
     void updatePlayingState();
     void showFileChooser();
     bool isAcceptedAudioFormat(const juce::String& filename);
+    fk2::TrackMetadata analyzeTrack(const juce::File& file, double existingCuePoint);  // detect BPM and save sidecar
+    void applyBeatGrid(const fk2::TrackMetadata& metadata);
+    void beatGridChanged(const fk2::BeatGrid& grid) override;  // keeps the audio thread's copy current
     void saveCurrentBeatGrid();  // Save beat grid to sidecar file
     fk2::DeckIndex getDeckIndex() const;  // Convert DeckId to DeckIndex for sync
     void handlePlay();  // Play with quantized launch support
@@ -136,11 +145,6 @@ private:
 
     // Phase 5: Sync controls
     SyncButton syncButton;
-
-    // Quantized launch: pending play waiting for master beat crossing
-    bool pendingQuantizedLaunch = false;
-    double pendingLaunchMasterBeatTime = 0.0; // Master position to trigger at
-    double pendingLaunchSlaveNextBeat = 0.0;  // Slave position to seek to
 
     // Cue point state
     juce::TextButton cueButton { "CUE" };

@@ -105,7 +105,11 @@ private:
     juce::TimeSliceThread readAheadThread { "deck-read-ahead" };
     juce::AudioTransportSource transportSource;
     std::unique_ptr<juce::AudioFormatReaderSource> readerSource;
-    std::unique_ptr<juce::ResamplingAudioSource> resamplingSource;
+    
+    // Lives as long as the deck. Loading a track only swaps the transport's source,
+    // which JUCE does under its own lock, so the audio thread never sees a freed object.
+    juce::ResamplingAudioSource resamplingSource { &transportSource, false, 2 };
+    std::atomic<bool> isPrepared { false };
 
     // Lock-free playback rate (manual pitch fader)
     std::atomic<double> playbackRate { 1.0 };
@@ -119,13 +123,8 @@ private:
     std::atomic<bool> pendingResamplerFlush { false };
 
     // File metadata
-    double fileSampleRate = 44100.0;
+    std::atomic<double> fileSampleRate { 44100.0 };
     juce::int64 fileLengthInSamples = 0;
-    double outputSampleRate = 44100.0;
-
-    // Stored for prepareToPlay when loading new files
-    int currentBlockSize = 0;
-    double currentSampleRate = 0.0;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(DeckAudioSource)

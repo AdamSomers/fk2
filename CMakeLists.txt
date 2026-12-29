@@ -64,8 +64,6 @@ target_sources(Fk2
         src/ui/BPMDisplay.h
         src/ui/BPMDisplay.cpp
         # Phase 4: Beat detection and grid
-        lib/minibpm/MiniBpm.h
-        lib/minibpm/MiniBpm.cpp
         src/audio/BpmDetector.h
         src/audio/BpmDetector.cpp
         src/audio/TrackMetadata.h
@@ -112,3 +110,10 @@ target_link_libraries(Fk2
 
 # Generate JuceHeader.h for convenience includes
 juce_generate_juce_header(Fk2)
+
+# Headless tests (off by default so the app build stays quick)
+option(FK2_BUILD_TESTS "Build the Fk2 test runner" OFF)
+if(FK2_BUILD_TESTS)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

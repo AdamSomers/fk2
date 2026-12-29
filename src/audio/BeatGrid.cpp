@@ -56,9 +56,18 @@ int BeatGrid::getBeatIndexAtTime(double time) const {
     return static_cast<int>(std::round((time - firstBeatTime_) / beatPeriod));
 }
 
+int BeatGrid::getBeatIndexAtOrBefore(double time) const {
+    if (bpm_ <= 0.0) {
+        return 0;
+    }
+    // The small offset keeps a time that is exactly on a beat on that beat
+    // despite floating-point error.
+    return static_cast<int>(std::floor((time - firstBeatTime_) * bpm_ / 60.0 + 1.0e-6));
+}
+
 int64_t BeatGrid::getBeatSampleAt(int beatIndex, double sampleRate) const {
     double beatTime = getBeatTimeAt(beatIndex);
-    return static_cast<int64_t>(beatTime * sampleRate);
+    return static_cast<int64_t>(std::llround(beatTime * sampleRate));
 }
 
 int BeatGrid::getBeatIndexAtSample(int64_t samplePosition, double sampleRate) const {

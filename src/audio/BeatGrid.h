@@ -50,6 +50,12 @@ public:
     int getBeatIndexAtTime(double time) const;
 
     /**
+     * Get the last beat at or before a given time (never rounds up).
+     * Use this, not getBeatIndexAtTime, when looking for the next beat.
+     */
+    int getBeatIndexAtOrBefore(double time) const;
+
+    /**
      * Get the sample position for a specific beat index.
      * @param beatIndex The beat index (0 = first beat, negative allowed)
      * @param sampleRate The sample rate for conversion

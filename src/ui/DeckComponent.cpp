@@ -33,14 +33,26 @@ DeckComponent::DeckComponent(DeckAudioSource* deckSource, AudioEngine* engine, D
     // Wire sync button callbacks to SyncManager
     syncButton.onSyncToggled = [this](bool enabled)
     {
-        audioEngine->getSyncManager().setSyncEnabled(getDeckIndex(), enabled);
+        // With no master chosen yet, follow the other deck if it is already playing
+        auto& syncMgr = audioEngine->getSyncManager();
+        if (enabled && syncMgr.getMasterDeck() == fk2::DeckIndex::None)
+        {
+            const bool isA = getDeckIndex() == fk2::DeckIndex::A;
+            if ((isA ? audioEngine->getDeckB() : audioEngine->getDeckA()).isPlaying())
+                audioEngine->setMasterDeck(isA ? fk2::DeckIndex::B : fk2::DeckIndex::A);
+        }
+
+        audioEngine->setSyncEnabled(getDeckIndex(), enabled);
+
+        // The deck keeps the tempo it was synced to, so show that on the fader
+        if (!enabled)
+            pitchFader.setPercentage((deckAudioSource->getPlaybackRate() - 1.0) * 100.0, false);
     };
 
     syncButton.onMasterClicked = [this]()
     {
-        audioEngine->getSyncManager().setMasterDeck(getDeckIndex());
-        // Reset master sample position when master designation changes
-        audioEngine->resetMasterSamplePosition();
+        audioEngine->setMasterDeck(getDeckIndex());
+        pitchFader.setPercentage((deckAudioSource->getPlaybackRate() - 1.0) * 100.0, false);
     };
 
     // Sync mode toggle (beat vs downbeat/bar)
@@ -152,6 +164,11 @@ void DeckComponent::initializeWaveform(juce::AudioFormatManager& formatManager)
         {
             audioEngine->resetMasterSamplePosition();
         }
+        else
+        {
+            // A synced deck stays on the beat wherever it is moved to
+            audioEngine->requestBeatAlign(getDeckIndex());
+        }
     };
 
     // Wire grid changed callback for auto-save
@@ -203,47 +220,19 @@ void DeckComponent::loadTrack(const juce::File& file)
         // Update track name label
         trackNameLabel.setText(file.getFileName(), juce::dontSendNotification);
 
-        // Phase 4: Load or detect BPM
-        auto sidecarPath = fk2::TrackMetadata::getSidecarPath(file);
-        auto metadata = fk2::TrackMetadata::loadFromFile(sidecarPath);
-
-        if (!metadata.hasValidBpm())
+        // A launch that was waiting on either deck's old position no longer makes sense
+        audioEngine->cancelQuantizedLaunch(getDeckIndex());
+        if (audioEngine->getSyncManager().getMasterDeck() == getDeckIndex())
         {
-            // No existing BPM - run detection
-            std::unique_ptr<juce::AudioFormatReader> reader(
-                deckAudioSource->getFormatManager().createReaderFor(file));
-
-            if (reader != nullptr)
-            {
-                fk2::BpmDetector detector;
-                auto result = detector.analyze(reader.get());
-
-                // Populate metadata from detection result
-                metadata.bpm = result.bpm;
-                metadata.bpmConfidence = result.confidence;
-                metadata.firstBeatTime = result.firstBeatTime;
-                metadata.bpmUserEdited = false;
-
-                // Save to sidecar immediately
-                metadata.saveToFile(sidecarPath);
-            }
+            audioEngine->cancelQuantizedLaunch(fk2::DeckIndex::A);
+            audioEngine->cancelQuantizedLaunch(fk2::DeckIndex::B);
         }
 
-        // Create beat grid from metadata
-        beatGrid = std::make_unique<fk2::BeatGrid>(
-            metadata.bpm,
-            metadata.firstBeatTime,
-            metadata.downbeatPosition);
-
-        // Register beat grid with SyncManager for sync calculations
-        audioEngine->getSyncManager().setBeatGrid(getDeckIndex(), beatGrid.get());
-
-        // Update BPM display with detected BPM
-        double baseBPM = metadata.hasValidBpm() ? metadata.bpm : 120.0;
-        bpmDisplay.setTrackTempo(baseBPM);
-
-        // Set low confidence indicator (confidence < 0.7)
-        bpmDisplay.setLowConfidence(metadata.bpmConfidence < 0.7);
+        // Load or detect BPM
+        auto metadata = fk2::TrackMetadata::loadFromFile(fk2::TrackMetadata::getSidecarPath(file));
+        if (!metadata.hasValidBpm() || metadata.needsReanalysis())
+            metadata = analyzeTrack(file, metadata.cuePoint);
+        applyBeatGrid(metadata);
 
         // Load cue point from sidecar (or default to first beat)
         cuePoint = metadata.cuePoint;
@@ -256,7 +245,6 @@ void DeckComponent::loadTrack(const juce::File& file)
         {
             waveformView->setFile(file);
             waveformView->setTrackLength(deckAudioSource->getLength());
-            waveformView->setBeatGrid(beatGrid.get());
             waveformView->setCuePoint(cuePoint);
         }
 
@@ -271,14 +259,14 @@ void DeckComponent::loadTrack(const juce::File& file)
 
         // Update play state
         updatePlayingState();
+
+        if (onTrackLoaded)
+            onTrackLoaded(file);
     }
     else
     {
         // File is supported format but failed to load (corrupt or unreadable)
-        beatGrid.reset();
-        currentFile = juce::File();
-        if (waveformView != nullptr)
-            waveformView->setBeatGrid(nullptr);
+        // loadFile() left the deck untouched, so the current track carries on
         ErrorDialog::showGenericFormatError(file, this);
     }
 }
@@ -289,46 +277,53 @@ void DeckComponent::resetBeatGrid()
     if (!currentFile.existsAsFile())
         return;
 
-    // Delete existing sidecar file
-    auto sidecarPath = fk2::TrackMetadata::getSidecarPath(currentFile);
-    sidecarPath.deleteFile();
+    // Throw away the BPM and grid, but keep the cue point
+    auto metadata = fk2::TrackMetadata::loadFromFile(fk2::TrackMetadata::getSidecarPath(currentFile));
+    applyBeatGrid(analyzeTrack(currentFile, metadata.cuePoint));
 
-    // Re-run detection
+    if (onTrackAnalysisChanged)
+        onTrackAnalysisChanged(currentFile);
+}
+
+fk2::TrackMetadata DeckComponent::analyzeTrack(const juce::File& file, double existingCuePoint)
+{
+    fk2::TrackMetadata metadata;
+    metadata.cuePoint = existingCuePoint;
+
     std::unique_ptr<juce::AudioFormatReader> reader(
-        deckAudioSource->getFormatManager().createReaderFor(currentFile));
+        deckAudioSource->getFormatManager().createReaderFor(file));
 
     if (reader != nullptr)
     {
-        fk2::BpmDetector detector;
-        auto result = detector.analyze(reader.get());
-
-        // Create fresh metadata
-        fk2::TrackMetadata metadata;
+        const auto result = fk2::BpmDetector().analyze(reader.get());
         metadata.bpm = result.bpm;
         metadata.bpmConfidence = result.confidence;
         metadata.firstBeatTime = result.firstBeatTime;
-        metadata.bpmUserEdited = false;
-
-        // Save to sidecar
-        metadata.saveToFile(sidecarPath);
-
-        // Update beat grid
-        beatGrid = std::make_unique<fk2::BeatGrid>(
-            metadata.bpm,
-            metadata.firstBeatTime,
-            metadata.downbeatPosition);
-
-        // Re-register beat grid with SyncManager
-        audioEngine->getSyncManager().setBeatGrid(getDeckIndex(), beatGrid.get());
-
-        // Update UI
-        double baseBPM = metadata.hasValidBpm() ? metadata.bpm : 120.0;
-        bpmDisplay.setTrackTempo(baseBPM);
-        bpmDisplay.setLowConfidence(metadata.bpmConfidence < 0.7);
-
-        if (waveformView != nullptr)
-            waveformView->setBeatGrid(beatGrid.get());
+        metadata.saveToFile(fk2::TrackMetadata::getSidecarPath(file));
     }
+
+    return metadata;
+}
+
+void DeckComponent::applyBeatGrid(const fk2::TrackMetadata& metadata)
+{
+    auto newGrid = std::make_unique<fk2::BeatGrid>(
+        metadata.bpm, metadata.firstBeatTime, metadata.downbeatPosition);
+    newGrid->addListener(this);
+
+    // Point the waveform at the new grid before the old one is freed
+    if (waveformView != nullptr)
+        waveformView->setBeatGrid(newGrid.get());
+    beatGrid = std::move(newGrid);
+    beatGridChanged(*beatGrid);
+
+    bpmDisplay.setTrackTempo(metadata.hasValidBpm() ? metadata.bpm : 120.0);
+    bpmDisplay.setLowConfidence(metadata.bpmConfidence < 0.7);
+}
+
+void DeckComponent::beatGridChanged(const fk2::BeatGrid& grid)
+{
+    audioEngine->getSyncManager().setBeatGrid(getDeckIndex(), &grid);
 }
 
 //==============================================================================
@@ -635,6 +630,9 @@ void DeckComponent::saveCurrentBeatGrid()
 
     // Save to sidecar
     metadata.saveToFile(sidecarPath);
+
+    if (onTrackAnalysisChanged)
+        onTrackAnalysisChanged(currentFile);
 }
 
 //==============================================================================
@@ -704,6 +702,11 @@ void DeckComponent::setCuePoint(double seconds)
     saveCuePointToSidecar();
 }
 
+void DeckComponent::setPlaybackRate(double rate)
+{
+    pitchFader.setPercentage((rate - 1.0) * 100.0);
+}
+
 //==============================================================================
 fk2::DeckIndex DeckComponent::getDeckIndex() const
 {
@@ -729,12 +732,12 @@ void DeckComponent::handlePlay()
             // Only wait if master is actually playing
             if (masterDeck->isPlaying())
             {
-                const auto* masterGrid = syncMgr.getBeatGrid(masterIdx);
-                if (masterGrid != nullptr && masterGrid->getBpm() > 0.0)
+                const auto masterGrid = syncMgr.getBeatGrid(masterIdx);
+                if (masterGrid.hasValidGrid())
                 {
                     // Get master position and calculate target beat
                     double masterPos = masterDeck->getPosition();
-                    double beatPeriod = 60.0 / masterGrid->getBpm();
+                    double beatPeriod = 60.0 / masterGrid.getBpm();
 
                     // Look-back tolerance: if we just passed a beat within 50ms, use that beat
                     // This prevents "off by one" when user presses play just as a beat passes
@@ -821,12 +824,13 @@ void DeckComponent::handlePlay()
                     // real audio, not silence from the stopped transport.
                     deckAudioSource->setPositionForLaunch(slaveStartPos);
 
+                    // Align the engine's master position first, so the launch can't be judged
+                    // against a stale one
+                    audioEngine->syncMasterSamplePosition(masterIdx);
+
                     // Request sample-accurate quantized launch from audio engine
                     // Pass slavePreSeeked=true to indicate position is already set
                     audioEngine->requestQuantizedLaunch(myIndex, triggerSample, slaveStartSample, true);
-
-                    // Sync master sample position to ensure accumulator is aligned
-                    audioEngine->syncMasterSamplePosition(masterIdx);
 
                     return;  // Don't play yet - audio thread will start playback
                 }

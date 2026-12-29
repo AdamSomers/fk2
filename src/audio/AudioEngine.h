@@ -64,6 +64,20 @@ public:
     // Sync master sample position when deck position changes externally
     void syncMasterSamplePosition(fk2::DeckIndex deck);
 
+    //==============================================================================
+    // Sync changes that must not disturb the tempo of a playing deck (message thread)
+
+    // Turning sync on while both decks play also lines the beats up.
+    // Turning it off keeps the tempo the deck was synced to.
+    void setSyncEnabled(fk2::DeckIndex deck, bool enabled);
+
+    // The new master keeps the tempo it is currently playing at.
+    void setMasterDeck(fk2::DeckIndex deck);
+
+    // Ask the audio thread to jump a playing synced deck forward onto the master's
+    // beat (or bar, in bar mode). Does nothing unless both decks are playing.
+    void requestBeatAlign(fk2::DeckIndex deck);
+
     // Reset/sync master sample position when master deck position changes (seek, track load, master change)
     void resetMasterSamplePosition();
 
@@ -115,8 +129,24 @@ private:
     // Current sample rate for time<->sample conversion
     double currentSampleRate = 44100.0;
 
-    // Sample-based master position tracking (accumulated in audio callback)
-    std::atomic<int64_t> masterAccumulatedSamples_ { 0 };
+    // Master position in samples, accumulated in the audio callback. Fractional, because
+    // a pitched master does not advance a whole number of samples per buffer.
+    std::atomic<double> masterAccumulatedSamples_ { 0.0 };
+
+    // Beat alignment: requested by the UI, done by the audio thread
+    struct BeatAlignState {
+        std::atomic<bool> requested { false };
+        bool fadeInNextBlock = false;  // audio thread only
+    };
+    BeatAlignState beatAlignA;
+    BeatAlignState beatAlignB;
+
+    void alignIfRequested(BeatAlignState& state, DeckAudioSource& slave, fk2::DeckIndex slaveIdx,
+                          juce::AudioBuffer<float>& slaveBuffer, int numSamples);
+    void processQuantizedLaunch(QuantizedLaunchState& launch, DeckAudioSource& slave, fk2::DeckIndex slaveIdx,
+                                juce::AudioBuffer<float>& slaveBuffer, int numSamples,
+                                double masterStart, double masterRate, bool& launched);
+    void updateSyncedRate(DeckAudioSource& deck, fk2::DeckIndex idx, double masterManualRate);
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(AudioEngine)
