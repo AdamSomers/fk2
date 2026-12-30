@@ -5,6 +5,7 @@
 #include "MixerParameters.h"
 #include "MeterLevels.h"
 #include "SyncManager.h"
+#include "morph/MorphRack.h"
 
 //==============================================================================
 /**
@@ -38,6 +39,10 @@ public:
     // Mixer parameter access
     MixerParameters& getMixerParams() { return mixParams; }
     const MixerParameters& getMixerParams() const { return mixParams; }
+
+    //==============================================================================
+    // The morph effects the crossfader can use (names, descriptions, knobs)
+    const MorphRack& getMorph() const { return morph; }
 
     //==============================================================================
     // Level metering access (lock-free, safe from any thread)
@@ -111,14 +116,17 @@ private:
     juce::AudioBuffer<float> bufferB;
 
     //==============================================================================
-    // Spectral morph between the decks. While it runs, the decks are rendered ahead by
+    // Morph effects between the decks. While it runs, the decks are rendered ahead by
     // its latency, so what comes out stays in time. Audio thread only.
-    MorphProcessor morph;
+    MorphRack morph;
     bool morphRunning = false;
     int samplesSinceStopped = 0;
 
+    double morphBeat = 0.0, morphBeatsPerSample = 0.0;
+
     void renderDecks(int numSamples);
     void renderMorph(int numSamples);
+    void updateMorphClock(int numSamples);
 
     //==============================================================================
     // Previous gain values for ramping (avoid clicks)

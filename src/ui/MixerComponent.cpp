@@ -50,31 +50,55 @@ MixerComponent::MixerComponent(MixerParameters* params, AudioEngine* engine)
     addAndMakeVisible(crossfaderSlider);
 
     // What the crossfader does between its ends
-    const char* names[] = { "Fade", "Shape", "Glide" };
-    const char* tips[] = { "Only the levels change",
-                           "Each deck takes on the other's tone and movement",
-                           "Sustained tones slide towards the other deck's" };
-    for (int i = 0; i < 3; ++i)
+    const auto& morph = audioEngine->getMorph();
+    juce::String group;
+    for (int i = 0; i < morph.getNumEffects(); ++i)
     {
-        auto& button = morphButtons[i];
-        button.setButtonText(names[i]);
-        button.setTooltip(tips[i]);
-        button.setClickingTogglesState(true);
-        button.setRadioGroupId(1);
-        button.setConnectedEdges((i > 0 ? juce::Button::ConnectedOnLeft : 0) | (i < 2 ? juce::Button::ConnectedOnRight : 0));
-        button.setToggleState(i == 0, juce::dontSendNotification);
-        button.setWantsKeyboardFocus(false);  // leave space bar and shortcuts with the decks
-        button.setMouseClickGrabsKeyboardFocus(false);
-        button.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff1a1a1a));
-        button.setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff4a6a8a));
-        button.setColour(juce::TextButton::textColourOffId, juce::Colours::lightgrey);
-        button.onClick = [this, i]
+        const auto& info = morph.getInfo(i);
+        if (group != info.group)
         {
-            if (morphButtons[i].getToggleState() && mixParams != nullptr)
-                mixParams->setMorphMode(static_cast<MorphMode>(i));
-        };
-        addAndMakeVisible(button);
+            group = info.group;
+            morphMenu.addSectionHeading(group);
+        }
+        morphMenu.addItem(info.name, i + 1);
     }
+    morphMenu.setWantsKeyboardFocus(false);  // leave space bar and shortcuts with the decks
+    morphMenu.setMouseClickGrabsKeyboardFocus(false);
+    morphMenu.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff1a1a1a));
+    morphMenu.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff4a4a4a));
+    morphMenu.setColour(juce::ComboBox::textColourId, juce::Colours::lightgrey);
+    morphMenu.onChange = [this]
+    {
+        mixParams->setMorphEffect(morphMenu.getSelectedId() - 1);
+        showMorphEffect();
+    };
+    addAndMakeVisible(morphMenu);
+
+    for (int k = 0; k < 2; ++k)
+    {
+        auto& knob = morphKnobs[k];
+        knob.setSliderStyle(juce::Slider::LinearBar);
+        knob.setRange(0.0, 1.0, 0.01);
+        knob.setTextBoxIsEditable(false);
+        knob.setWantsKeyboardFocus(false);
+        knob.setMouseClickGrabsKeyboardFocus(false);
+        knob.setColour(juce::Slider::backgroundColourId, juce::Colour(0xff1a1a1a));
+        knob.setColour(juce::Slider::trackColourId, juce::Colour(0xff4a6a8a));
+        knob.setColour(juce::Slider::textBoxTextColourId, juce::Colours::lightgrey);
+        knob.setColour(juce::Slider::textBoxOutlineColourId, juce::Colour(0xff4a4a4a));
+        knob.textFromValueFunction = [this, k](double value)
+        {
+            const auto& info = audioEngine->getMorph().getInfo(mixParams->getMorphEffect());
+            return juce::String(info.knobs[k].name) + " " + juce::String(juce::roundToInt(value * 100.0));
+        };
+        knob.onValueChange = [this, k]
+        {
+            mixParams->setMorphKnob(mixParams->getMorphEffect(), k, static_cast<float>(morphKnobs[k].getValue()));
+        };
+        addAndMakeVisible(knob);
+    }
+    morphMenu.setSelectedId(mixParams->getMorphEffect() + 1, juce::dontSendNotification);
+    showMorphEffect();
 
     //--------------------------------------------------------------------------
     // Phase 3: Add level meters (all three: deck A, master, deck B)
@@ -84,6 +108,22 @@ MixerComponent::MixerComponent(MixerParameters* params, AudioEngine* engine)
 
     // Start timer at ~30Hz for smooth meter updates
     startTimer(33);
+}
+
+//==============================================================================
+void MixerComponent::showMorphEffect()
+{
+    const int effect = mixParams->getMorphEffect();
+    const auto& info = audioEngine->getMorph().getInfo(effect);
+    morphMenu.setTooltip(info.description);
+    for (int k = 0; k < 2; ++k)
+    {
+        auto& knob = morphKnobs[k];
+        knob.setVisible(info.knobs[k].name[0] != 0);
+        knob.setDoubleClickReturnValue(true, info.knobs[k].start);
+        knob.setValue(mixParams->getMorphKnob(effect, k), juce::dontSendNotification);
+        knob.updateText();
+    }
 }
 
 //==============================================================================
@@ -128,10 +168,11 @@ void MixerComponent::resized()
     crossfaderSlider.setBounds(crossfaderArea);
 
     area.removeFromBottom(gap);
-    auto morphArea = area.removeFromBottom(20);
-    const int morphWidth = morphArea.getWidth() / 3;
-    for (auto& button : morphButtons)
-        button.setBounds(morphArea.removeFromLeft(morphWidth));
+    auto knobArea = area.removeFromBottom(20);
+    morphKnobs[0].setBounds(knobArea.removeFromLeft((knobArea.getWidth() - gap) / 2));
+    morphKnobs[1].setBounds(knobArea.withTrimmedLeft(gap));
+    area.removeFromBottom(gap);
+    morphMenu.setBounds(area.removeFromBottom(22));
 
     area.removeFromBottom(gap);
 

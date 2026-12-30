@@ -21,7 +21,8 @@ class AudioEngine;
  *   +---------------------------------------+
  *   | [A Meter] [Vol A] [Master] [Vol B] [B Meter] |  <- scales from top
  *   |            (vertical space)                  |
- *   |        [ Fade | Shape | Glide ]              |
+ *   |        [ morph effect     v ]                |
+ *   |        [ knob 1 ][ knob 2 ]                  |
  *   |           [    Crossfader     ]              |  <- anchored at bottom
  *   +---------------------------------------+
  */
@@ -56,7 +57,9 @@ private:
     VolumeFader volumeFaderA;
     VolumeFader volumeFaderB;
     juce::Slider crossfaderSlider;
-    juce::TextButton morphButtons[3];  // in MorphMode order
+    juce::ComboBox morphMenu;    // item ids are effect indices + 1
+    juce::Slider morphKnobs[2];
+    void showMorphEffect();
     juce::TooltipWindow tooltips { this };
 
     // Phase 3: Level meters (deck A, master, deck B in horizontal layout)

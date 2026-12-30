@@ -6,8 +6,8 @@
 struct SyncTests : juce::UnitTest
 {
     // Run once plain and once with the morph on, which renders the decks ahead
-    SyncTests (const juce::String& name, MorphMode m) : juce::UnitTest (name) { mode = m; }
-    MorphMode mode;
+    SyncTests (const juce::String& name, const char* effectName) : juce::UnitTest (name) { effect = effectName; }
+    const char* effect;
 
     static constexpr int blockSize = 512;
     static constexpr double sampleRate = 44100.0;
@@ -17,7 +17,7 @@ struct SyncTests : juce::UnitTest
         AudioEngine engine;
         DeckComponent a { &engine.getDeckA(), &engine, DeckId::A };
         DeckComponent b { &engine.getDeckB(), &engine, DeckId::B };
-        explicit Rig (MorphMode m) { engine.getMixerParams().setMorphMode (m); engine.prepareToPlay (blockSize, sampleRate); }
+        explicit Rig (const char* morph) { engine.getMixerParams().setMorphEffect (engine.getMorph().indexOf (morph)); engine.prepareToPlay (blockSize, sampleRate); }
         ~Rig() { engine.releaseResources(); }
 
         juce::AudioBuffer<float> render (double seconds)
@@ -66,7 +66,7 @@ struct SyncTests : juce::UnitTest
         for (double wait : { 3.03, 3.13, 3.30, 3.42 })
         {
             beginTest ("synced launch lands on the beat, play pressed at " + juce::String (wait));
-            Rig rig { mode };
+            Rig rig { effect };
             rig.a.loadTrack (fa);
             rig.b.loadTrack (fb);
             auto& s = rig.engine.getSyncManager();
@@ -87,7 +87,7 @@ struct SyncTests : juce::UnitTest
 
         beginTest ("turning sync on while both decks play lines the beats up");
         {
-            Rig rig { mode };
+            Rig rig { effect };
             rig.a.loadTrack (fa);
             rig.b.loadTrack (fb);
             rig.engine.getSyncManager().setMasterDeck (fk2::DeckIndex::A);
@@ -104,7 +104,7 @@ struct SyncTests : juce::UnitTest
 
         beginTest ("bar-mode launch against a pitched master lands on the downbeat");
         {
-            Rig rig { mode };
+            Rig rig { effect };
             rig.a.loadTrack (fa);
             rig.b.loadTrack (fb);
             auto& s = rig.engine.getSyncManager();
@@ -123,7 +123,7 @@ struct SyncTests : juce::UnitTest
 
         beginTest ("handing over master keeps the tempo");
         {
-            Rig rig { mode };
+            Rig rig { effect };
             rig.a.loadTrack (fa);
             rig.b.loadTrack (fb);
             rig.engine.getSyncManager().setMasterDeck (fk2::DeckIndex::A);
@@ -138,7 +138,7 @@ struct SyncTests : juce::UnitTest
 
         beginTest ("turning sync off keeps the current tempo");
         {
-            Rig rig { mode };
+            Rig rig { effect };
             rig.a.loadTrack (fa);
             rig.b.loadTrack (fb);
             auto& s = rig.engine.getSyncManager();
@@ -156,7 +156,7 @@ struct SyncTests : juce::UnitTest
 
         beginTest ("a corrupt file does not take the app down");
         {
-            Rig rig { mode };
+            Rig rig { effect };
             rig.a.loadTrack (fa);
             rig.engine.getSyncManager().setMasterDeck (fk2::DeckIndex::A);
             rig.engine.getSyncManager().setSyncEnabled (fk2::DeckIndex::B, true);
@@ -171,7 +171,7 @@ struct SyncTests : juce::UnitTest
 
         beginTest ("loading over and over while audio runs");
         {
-            Rig rig { mode };
+            Rig rig { effect };
             rig.engine.getSyncManager().setMasterDeck (fk2::DeckIndex::A);
             rig.engine.getSyncManager().setSyncEnabled (fk2::DeckIndex::B, true);
             std::atomic<bool> stop { false };
@@ -180,7 +180,7 @@ struct SyncTests : juce::UnitTest
                 juce::AudioBuffer<float> out (2, blockSize);
                 for (int i = 0; ! stop; ++i)
                 {
-                    if (mode != MorphMode::fade) rig.engine.getMixerParams().setMorphMode (static_cast<MorphMode> (i / 50 % 3));
+                    if (juce::String (effect) != "Fade") rig.engine.getMixerParams().setMorphEffect (i / 50 % rig.engine.getMorph().getNumEffects());
                     rig.engine.getNextAudioBlock ({ &out, 0, blockSize });
                 }
             });
@@ -198,5 +198,5 @@ struct SyncTests : juce::UnitTest
         dir.deleteRecursively();
     }
 };
-static SyncTests syncTests ("Sync", MorphMode::fade);
-static SyncTests timingTests ("Timing", MorphMode::shape);
+static SyncTests syncTests ("Sync", "Fade");
+static SyncTests timingTests ("Timing", "Shape");

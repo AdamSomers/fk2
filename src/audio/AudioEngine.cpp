@@ -5,6 +5,11 @@
 AudioEngine::AudioEngine()
 {
     // DeckAudioSources initialize their own TimeSliceThreads
+
+    jassert(morph.getNumEffects() <= MixerParameters::maxMorphEffects);
+    for (int i = 0; i < morph.getNumEffects(); ++i)
+        for (int knob = 0; knob < 2; ++knob)
+            mixParams.setMorphKnob(i, knob, morph.getInfo(i).knobs[knob].start);
 }
 
 AudioEngine::~AudioEngine()
@@ -28,6 +33,8 @@ void AudioEngine::prepareToPlay(int samplesPerBlockExpected, double sampleRate)
 
     morph.prepare(sampleRate);
     morphRunning = false;
+    morphBeat = 0.0;
+    morphBeatsPerSample = 120.0 / 60.0 / sampleRate;
 
     // Initialize gain ramping state
     prevGainA = 1.0f;
@@ -282,12 +289,44 @@ void AudioEngine::renderDecks(int numSamples)
     alignIfRequested(beatAlignB, deckB, fk2::DeckIndex::B, bufferB, numSamples);
 }
 
+void AudioEngine::updateMorphClock(int numSamples)
+{
+    // Effects follow the master, or whichever deck is playing. With no beats to follow they
+    // carry on at the last tempo.
+    const fk2::DeckIndex order[] = { syncManager.getMasterDeck(), fk2::DeckIndex::A, fk2::DeckIndex::B };
+    for (const auto idx : order)
+    {
+        if (idx == fk2::DeckIndex::None)
+            continue;
+        const auto& deck = idx == fk2::DeckIndex::A ? deckA : deckB;
+        const auto grid = syncManager.getBeatGrid(idx);
+        const double rate = deck.getEffectivePlaybackRate();
+        if (!deck.isPlaying() || !grid.hasValidGrid() || rate <= 0.0)
+            continue;
+
+        // The deck has just rendered this block, so its position is the end of it
+        morphBeatsPerSample = grid.getBpm() / 60.0 * rate / currentSampleRate;
+        morphBeat = (deck.getPosition() - grid.getFirstBeatTime()) * grid.getBpm() / 60.0
+                  - grid.getDownbeatPosition() - numSamples * morphBeatsPerSample;
+        return;
+    }
+    morphBeat += numSamples * morphBeatsPerSample;
+}
+
 void AudioEngine::renderMorph(int numSamples)
 {
-    const float position = (mixParams.getCrossfader() + 1.0f) * 0.5f;
-    morph.process(bufferA, bufferB, numSamples, mixParams.getMorphMode(), position,
-                  !mixParams.getMuteA() && mixParams.getVolumeA() > 0.001f,
-                  !mixParams.getMuteB() && mixParams.getVolumeB() > 0.001f);
+    updateMorphClock(numSamples);
+
+    MorphRack::Settings s;
+    s.effect = juce::jlimit(0, morph.getNumEffects() - 1, mixParams.getMorphEffect());
+    s.position = (mixParams.getCrossfader() + 1.0f) * 0.5f;
+    s.knobs[0] = mixParams.getMorphKnob(s.effect, 0);
+    s.knobs[1] = mixParams.getMorphKnob(s.effect, 1);
+    s.audible[0] = deckA.isPlaying() && !mixParams.getMuteA() && mixParams.getVolumeA() > 0.001f;
+    s.audible[1] = deckB.isPlaying() && !mixParams.getMuteB() && mixParams.getVolumeB() > 0.001f;
+    s.beat = morphBeat;
+    s.beatsPerSample = morphBeatsPerSample;
+    morph.process(bufferA, bufferB, numSamples, s);
 }
 
 //==============================================================================
@@ -312,11 +351,10 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
     }
 
     const bool playing = deckA.isPlaying() || deckB.isPlaying();
-    if (!morphRunning && playing && mixParams.getMorphMode() != MorphMode::fade)
+    if (!morphRunning && playing && mixParams.getMorphEffect() != 0)
     {
         // Fill the morph's delay with the next few milliseconds of both decks, so
         // switching it on (or pressing play with it on) doesn't shift the music.
-        morph.reset();
         for (int left = morph.getLatency(); left > 0;)
         {
             const int n = juce::jmin(left, numSamples);
@@ -338,6 +376,10 @@ void AudioEngine::getNextAudioBlock(const juce::AudioSourceChannelInfo& bufferTo
         samplesSinceStopped = playing ? 0 : samplesSinceStopped + numSamples;
         if (samplesSinceStopped > 2 * morph.getLatency())
             morphRunning = false;
+    }
+    else
+    {
+        morph.remember(bufferA, bufferB, numSamples);
     }
 
     // Read atomic parameters (lock-free)

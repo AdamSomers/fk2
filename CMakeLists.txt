@@ -35,8 +35,18 @@ target_sources(Fk2
         src/audio/AudioEngine.h
         src/audio/AudioEngine.cpp
         src/audio/MixerParameters.h
-        src/audio/MorphProcessor.h
-        src/audio/MorphProcessor.cpp
+        src/audio/morph/MorphEffect.h
+        src/audio/morph/MorphEffects.h
+        src/audio/morph/MorphEffects.cpp
+        src/audio/morph/MorphRack.h
+        src/audio/morph/MorphRack.cpp
+        src/audio/morph/SpectralEffect.h
+        src/audio/morph/SpectralEffect.cpp
+        src/audio/morph/BlendEffects.cpp
+        src/audio/morph/ChopEffects.cpp
+        src/audio/morph/GrainEffects.cpp
+        src/audio/morph/SpectralEffects.cpp
+        src/audio/morph/ModEffects.cpp
         src/audio/MeterLevels.h
         src/ui/TransportControls.h
         src/ui/TransportControls.cpp

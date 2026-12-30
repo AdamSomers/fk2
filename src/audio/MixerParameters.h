@@ -1,6 +1,5 @@
 #pragma once
 #include <atomic>
-#include "MorphProcessor.h"
 
 //==============================================================================
 /**
@@ -27,8 +26,11 @@ struct MixerParameters
     // Linear curve: at 0.0, both decks at 100%
     std::atomic<float> crossfader { 0.0f };
 
-    // What happens between the crossfader's ends
-    std::atomic<MorphMode> morphMode { MorphMode::fade };
+    // What happens between the crossfader's ends: an index into MorphRack's effects, 0 for a
+    // plain fade. Each effect keeps its own two knobs (0.0 to 1.0); AudioEngine sets where they start.
+    static constexpr int maxMorphEffects = 64;
+    std::atomic<int> morphEffect { 0 };
+    std::atomic<float> morphKnobs[maxMorphEffects][2] {};
 
     //==============================================================================
     // Convenience setters for UI thread
@@ -37,7 +39,8 @@ struct MixerParameters
     void setMuteA(bool m) { muteA.store(m, std::memory_order_relaxed); }
     void setMuteB(bool m) { muteB.store(m, std::memory_order_relaxed); }
     void setCrossfader(float c) { crossfader.store(c, std::memory_order_relaxed); }
-    void setMorphMode(MorphMode m) { morphMode.store(m, std::memory_order_relaxed); }
+    void setMorphEffect(int index) { morphEffect.store(index, std::memory_order_relaxed); }
+    void setMorphKnob(int effect, int knob, float v) { morphKnobs[effect][knob].store(v, std::memory_order_relaxed); }
 
     //==============================================================================
     // Convenience getters for audio thread
@@ -46,5 +49,6 @@ struct MixerParameters
     bool getMuteA() const { return muteA.load(std::memory_order_relaxed); }
     bool getMuteB() const { return muteB.load(std::memory_order_relaxed); }
     float getCrossfader() const { return crossfader.load(std::memory_order_relaxed); }
-    MorphMode getMorphMode() const { return morphMode.load(std::memory_order_relaxed); }
+    int getMorphEffect() const { return morphEffect.load(std::memory_order_relaxed); }
+    float getMorphKnob(int effect, int knob) const { return morphKnobs[effect][knob].load(std::memory_order_relaxed); }
 };
